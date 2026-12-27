@@ -10,7 +10,7 @@ A Home Assistant dashboard card with a sun and moon horizon, solar radiation, li
 - **Location:** taken from Home Assistant, with an optional override per card.
 - **Horizon:** the real path of the sun over 24 hours, with sunrise, sunset and the moon. The area under the path fills with the sun you actually got: up to the line under a clear sky, low under cloud. The sky takes its color from the sun's height and your sensor.
 - **Other charts:** measured radiation against the clear-sky curve, or a simple sun arc with the UV index in the sun.
-- **Light:** bar, segments, ruler, needle meter, sky strip, sun rays, or text only.
+- **Light:** bar, segments, sky strip, sun rays, or text only.
 - **UV:** number with a protection message, or a color scale. Can hide itself when UV is low.
 - **Languages:** English and Italian.
 - **Texts:** every headline, legend and UV message can be rewritten, with live values inside.
@@ -101,7 +101,8 @@ texts:
 | `horizon_style` | `scene`, `plain`                                                     | `scene`        | Sky colors, or the colors of your theme                |
 | `horizon_fields` | list, see below                                                     | `[dawn, noon, dusk]` | Values under the horizon. `[]` hides them        |
 | `moon`          | boolean                                                              | `true`         | Moon in the horizon chart, with its real phase and tilt |
-| `light_style`   | `bar`, `segments`, `ruler`, `meter`, `sky`, `rays`, `text`, `none`   | `bar`          | How lux is shown, on a logarithmic scale               |
+| `light_style`   | `bar`, `segments`, `sky`, `rays`, `text`, `none`                     | `bar`          | How lux is shown                                       |
+| `segment_colors` | `zones`, `accent`                                                   | `zones`        | For `segments`: one color per zone, or shades of the accent color |
 | `uv_style`      | `pill`, `scale`, `none`                                              | `pill`         | Number and message, or color scale                     |
 | `uv_hide_below` | 0 to 11                                                              | `0`            | Hide the UV row when the rounded index is lower        |
 | `language`      | `auto`, `en`, `it`                                                   | `auto`         | `auto` follows Home Assistant                          |
@@ -139,6 +140,7 @@ Values you can use inside a text: `{radiation}`, `{possible}`, `{clarity}`, `{lu
 - **Moon:** height, phase and rise times come from a short formula, good to about 0.3° and 3 minutes.
 - **Sky state:** measured / possible. Above 85% is clear, above 60% light cloud, above 35% cloudy, below that heavy overcast. With the sun under 5°, or under 40 W/m² possible, the card says "Low sun" because the comparison is not reliable.
 - **Reads low on a clear day?** Something is probably shading the sensor.
+- **Light zones:** dark, twilight from 10 lx, dull daylight from 500, bright daylight from 10,000, direct sun from 50,000. `segments` and `sky` give each zone the same width. `bar` and `rays` use a plain logarithmic scale.
 - **UV levels:** the WHO bands, 0 to 2 low, 3 to 5 moderate, 6 to 7 high, 8 to 10 very high, 11 and up extreme. The messages are general guidance, not medical advice.
 
 ## Development
@@ -151,7 +153,7 @@ No dependencies and no build step. `dist/mai-ha-solar-card.js` is the source.
 ### Releasing
 
 1. Bump `VERSION` in `dist/mai-ha-solar-card.js` and commit.
-2. `git tag v0.2.0 && git push origin main v0.2.0`, or on GitHub: **Releases > Draft a new release**.
+2. `git tag v0.3.0 && git push origin main v0.3.0`, or on GitHub: **Releases > Draft a new release**.
 
 The release workflow tests the card and attaches it. HACS shows the release as the new version.
 

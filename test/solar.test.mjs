@@ -11,7 +11,7 @@ const context = {
 };
 vm.runInNewContext(readFileSync(new URL('../dist/mai-ha-solar-card.js', import.meta.url), 'utf8'), context);
 const Card = registry.get('mai-ha-solar-card');
-const { TEXTS, TEXT_GROUPS, elevation, clearSky, sunDay, sunWindow, moon, moonPhase, uvBand, lightState } = Card.lib;
+const { TEXTS, TEXT_GROUPS, elevation, clearSky, sunDay, sunWindow, moon, moonPhase, uvBand, lightState, zonePos } = Card.lib;
 
 const EDINBURGH = [55.9533, -3.1883, 'Europe/London'];
 const MILAN = [45.4642, 9.19, 'Europe/Rome'];
@@ -83,4 +83,10 @@ test('English and Italian have the same texts and values', () => {
   assert.equal(Object.keys(TEXTS.en).join(), Object.keys(TEXTS.it).join());
   for (const k of Object.keys(TEXTS.en)) assert.equal(values(TEXTS.en[k]), values(TEXTS.it[k]), k);
   for (const k of Object.values(TEXT_GROUPS).flat()) assert.ok(TEXTS.en[k], k);
+});
+
+test('light zones each take a fifth of the scale', () => {
+  const at = (l) => Math.round(zonePos(l) * 1000) / 1000;
+  assert.deepEqual([0, 1, 10, 500, 10000, 50000, 100000, 130000].map(at), [0, 0, 0.2, 0.4, 0.6, 0.8, 1, 1]);
+  assert.ok(at(7500) > 0.55 && at(7500) < 0.6);
 });

@@ -7,7 +7,7 @@
  * Testing project, built with AI. See the README.
  */
 {
-  const VERSION = "0.2.0";
+  const VERSION = "0.3.0";
   const TAG = "mai-ha-solar-card";
 
   /* ------------------------------------------------------------------ */
@@ -161,7 +161,8 @@
       _sky: "Sky and chart texts", _light: "Light texts", _uv: "UV texts and messages",
       _loc: "Location (empty = Home Assistant location)", _default: "Default",
       auto: "Same as Home Assistant", clarity: "Measured vs. clear sky", arc: "Sun arc", none: "Hidden",
-      bar: "Bar", segments: "Segments", ruler: "Ruler", meter: "Needle meter", sky: "Sky strip", rays: "Sun rays",
+      segment_colors: "Segment colors", zones: "One color per zone", accent: "Shades of the accent color",
+      bar: "Bar", segments: "Segments", sky: "Sky strip", rays: "Sun rays",
       text: "Text only", pill: "Number and message", scale: "Color scale",
       horizon: "Horizon", horizon_style: "Horizon look", horizon_fields: "Values under the horizon", moon: "Show the moon",
       scene: "Sky colors", plain: "Plain, theme colors", _hor: "Horizon", _horizon: "Horizon and moon texts",
@@ -174,7 +175,8 @@
       _sky: "Testi cielo e grafico", _light: "Testi luce", _uv: "Testi e messaggi UV",
       _loc: "Posizione (vuoto = posizione di Home Assistant)", _default: "Predefinito",
       auto: "Come Home Assistant", clarity: "Misurato e cielo sereno", arc: "Arco del sole", none: "Nascosto",
-      bar: "Barra", segments: "Segmenti", ruler: "Righello", meter: "Lancetta", sky: "Striscia cielo", rays: "Raggi di sole",
+      segment_colors: "Colori segmenti", zones: "Un colore per zona", accent: "Sfumature del colore principale",
+      bar: "Barra", segments: "Segmenti", sky: "Striscia cielo", rays: "Raggi di sole",
       text: "Solo testo", pill: "Numero e messaggio", scale: "Scala a colori",
       horizon: "Orizzonte", horizon_style: "Aspetto orizzonte", horizon_fields: "Valori sotto l'orizzonte", moon: "Mostra la luna",
       scene: "Colori del cielo", plain: "Semplice, colori del tema", _hor: "Orizzonte", _horizon: "Testi orizzonte e luna",
@@ -185,14 +187,15 @@
     language: ["auto", "en", "it"],
     chart: ["horizon", "clarity", "arc", "none"],
     horizon_style: ["scene", "plain"],
-    light_style: ["bar", "segments", "ruler", "meter", "sky", "rays", "text", "none"],
+    light_style: ["bar", "segments", "sky", "rays", "text", "none"],
+    segment_colors: ["zones", "accent"],
     uv_style: ["pill", "scale", "none"],
   };
 
   const FIELDS = ["sunrise", "sunset", "dawn", "noon", "dusk", "daylight", "azimuth", "elevation", "moonrise", "moonset", "moon_phase"];
 
   const DEFAULTS = {
-    language: "auto", chart: "horizon", horizon_style: "scene", horizon_fields: ["dawn", "noon", "dusk"], moon: true, light_style: "bar", uv_style: "pill",
+    language: "auto", chart: "horizon", horizon_style: "scene", horizon_fields: ["dawn", "noon", "dusk"], moon: true, light_style: "bar", segment_colors: "zones", uv_style: "pill",
     uv_hide_below: 0, show_header: true, history: true, accent_color: "#ef9f27",
   };
 
@@ -358,11 +361,18 @@
   /* Lux on a log scale: 1 lx = 0, 100,000 lx = 1 */
   const lightPos = (l) => clamp(Math.log10(Math.max(l, 1)) / 5, 0, 1);
 
+  /* Same values, but each of the five light states gets an equal fifth of the width */
+  const zoneEdges = () => [0, ...LIGHT_STATES.slice(1).map((z) => lightPos(z.from)), 1];
+  function zonePos(l) {
+    const p = lightPos(l), e = zoneEdges(), i = clamp(e.findIndex((v) => p < v) - 1, -1, 4), k = i < 0 ? 4 : i;
+    return (k + clamp((p - e[k]) / (e[k + 1] - e[k]), 0, 1)) / 5;
+  }
+
   /* Landmark labels under a horizontal scale, nudged left if they would touch */
-  function markLabels(W, y, tr) {
+  function markLabels(W, y, tr, pos = lightPos) {
     let limit = W;
     return MARKS.slice().reverse().map(([key, lx]) => {
-      const s = tr(key), w = textWidth(s), x = lightPos(lx) * W;
+      const s = tr(key), w = textWidth(s), x = pos(lx) * W;
       const right = Math.min(x + w / 2, limit);
       limit = right - w - 8;
       return right - w < 0 ? "" : label(right - w / 2, y, "middle", s);
@@ -390,61 +400,42 @@
     return `M0-${r}A${r} ${r} 0 0 1 0 ${r}A${e} ${r} 0 0 ${lit < 0.5 ? 0 : 1} 0-${r}Z`;
   }
 
+  /* Dark, twilight, dull daylight, bright daylight, direct sun */
+  const ZONES = ["#5560b8", "#dd6b4d", "#8d9fae", "#3f9fe6", "#ffc21f"];
+
   const LIGHT = {
-    bar(W, p, tr, aria) {
-      const x = p * W;
+    bar(W, lux, tr, aria) {
+      const x = lightPos(lux) * W;
       return svg(W, 42, aria, `<rect y="3" width="${W}" height="12" rx="4" class="track"/>`
         + `<rect y="3" width="${n1(x)}" height="12" rx="4" class="on"/>`
         + `<circle cx="${n1(clamp(x, 9, W - 9))}" cy="9" r="8" class="knob"/>` + markLabels(W, 36, tr));
     },
-    segments(W, p, tr, aria) {
-      const edges = [0, ...LIGHT_STATES.slice(1).map((s) => lightPos(s.from)), 1], gap = 3;
-      const names = ["10", "500", "10k", "50k"], w = (W - gap * 4) / 5;
+    /* One block per light state. The current one is taller, the next ones stay faint. */
+    segments(W, lux, tr, aria, id, colors) {
+      const at = zonePos(lux) * 5, now = Math.min(4, Math.floor(at)), gap = 4, w = (W - gap * 4) / 5;
+      const names = ["10", "500", "10k", "50k"];
       let out = "";
       for (let i = 0; i < 5; i++) {
-        const x = i * (w + gap), f = clamp((p - edges[i]) / (edges[i + 1] - edges[i]), 0, 1);
-        out += `<rect x="${n1(x)}" y="2" width="${n1(w)}" height="14" rx="3" class="track"/>`;
-        if (f > 0) out += `<rect x="${n1(x)}" y="2" width="${n1(Math.max(3, w * f))}" height="14" rx="3" class="on" style="opacity:${n1(0.45 + i * 0.1375)}"/>`;
-        if (i < 4) out += label(x + w + gap / 2, 34, "middle", names[i]);
+        const x = i * (w + gap), f = clamp(at - i, 0, 1), h = i === now ? 20 : 12, y = 12 - h / 2;
+        const zone = colors === "zones", fill = zone ? `fill:${ZONES[i]}` : "", full = zone ? 1 : 0.2 + i * 0.2;
+        const box = (width, op) => `<rect x="${n1(x)}" y="${y}" width="${n1(width)}" height="${h}" rx="4" class="on" style="${fill};opacity:${op.toFixed(2)}"/>`;
+        out += zone ? box(w, 0.24) : `<rect x="${n1(x)}" y="${y}" width="${n1(w)}" height="${h}" rx="4" class="track"/>`;
+        if (f > 0 || i === now) out += box(Math.max(5, w * f), full);
+        if (i < 4) out += label(x + w + gap / 2, 40, "middle", names[i]);
       }
-      return svg(W, 40, aria, out);
+      return svg(W, 44, aria, out);
     },
-    ruler(W, p, tr, aria) {
-      let out = "";
-      for (let i = 0; i <= 50; i++) {
-        const q = i / 50, h = i % 10 ? (i % 5 ? 10 : 15) : 22, x = 1 + q * (W - 2);
-        out += `<rect x="${n1(x - 1)}" y="${26 - h}" width="2" height="${h}" rx="1" class="${q <= p ? "on" : "off"}"/>`;
-      }
-      const x = clamp(1 + p * (W - 2), 5, W - 5);
-      out += `<path d="M${n1(x)} 28l5 7h-10z" class="ink"/>`;
-      return svg(W, 54, aria, out + markLabels(W, 50, tr));
-    },
-    meter(W, p, tr, aria) {
-      const r = 112, cx = W / 2, cy = 140, span = 104;
-      const at = (q, rad) => { const a = -span / 2 + q * span; return [cx + rad * sin(a), cy - rad * cos(a)]; };
-      const arc = (a, b, rad) => { const [x1, y1] = at(a, rad), [x2, y2] = at(b, rad); return `M${n1(x1)} ${n1(y1)}A${rad} ${rad} 0 0 1 ${n1(x2)} ${n1(y2)}`; };
-      let out = `<path d="${arc(0, 1, r)}" class="arc"/>` + (p > 0.005 ? `<path d="${arc(0, p, r)}" class="arc lit"/>` : "");
-      for (let i = 0; i <= 25; i++) {
-        const [x1, y1] = at(i / 25, r - 8), [x2, y2] = at(i / 25, r - (i % 5 ? 13 : 18));
-        out += `<path d="M${n1(x1)} ${n1(y1)}L${n1(x2)} ${n1(y2)}" class="tick"/>`;
-      }
-      MARKS.forEach(([key, lx]) => {
-        const q = lightPos(lx), [x, y] = at(q, r + 11);
-        out += label(x, y + 3, Math.abs(q - 0.5) < 0.1 ? "middle" : q < 0.5 ? "end" : "start", tr(key));
-      });
-      const [nx, ny] = at(p, r - 10), [bx, by] = at(p, 46);
-      return svg(W, 112, aria, out + `<path d="M${n1(bx)} ${n1(by)}L${n1(nx)} ${n1(ny)}" class="needle"/>`);
-    },
-    sky(W, p, tr, aria, id) {
-      const stops = [[0, "#171c3a"], [18, "#4a3f73"], [34, "#d98463"], [54, "#a9b7c4"], [78, "#7db9e8"], [92, "#bfe0f7"], [100, "#ffe08a"]];
-      const x = clamp(p * W, 11, W - 11);
+    sky(W, lux, tr, aria, id) {
+      const stops = [[0, "#171c3a"], [15, "#3b3868"], [25, "#a3607c"], [32, "#e58d5b"], [43, "#b9aeb0"], [52, "#9db0c0"], [64, "#79b8ea"],
+        [74, "#9ad3f8"], [81, "#ffe37d"], [90, "#ffc929"], [100, "#ffa914"]];
+      const x = clamp(zonePos(lux) * W, 11, W - 11);
       return svg(W, 50, aria, `<defs><linearGradient id="${id}">${stops.map(([o, c]) => `<stop offset="${o}%" stop-color="${c}"/>`).join("")}</linearGradient></defs>`
         + `<rect y="2" width="${W}" height="22" rx="11" fill="url(#${id})"/>`
         + `<circle cx="${n1(x)}" cy="13" r="8" fill="none" stroke="#111" stroke-opacity=".45" stroke-width="5"/>`
-        + `<circle cx="${n1(x)}" cy="13" r="8" fill="none" stroke="#fff" stroke-width="3"/>` + markLabels(W, 44, tr));
+        + `<circle cx="${n1(x)}" cy="13" r="8" fill="none" stroke="#fff" stroke-width="3"/>` + markLabels(W, 44, tr, zonePos));
     },
-    rays(W, p, tr, aria) {
-      const n = 24, lit = Math.round(p * n);
+    rays(W, lux, tr, aria) {
+      const n = 24, p = lightPos(lux), lit = Math.round(p * n);
       let out = `<circle cx="42" cy="42" r="14" class="${lit ? "onf" : "offf"}" style="opacity:${n1(0.35 + p * 0.65)}"/>`;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * 360, on = i < lit, r2 = on ? 38 : 28;
@@ -469,12 +460,8 @@
     text{font-size:12px;fill:var(--secondary-text-color);font-family:inherit}
     text.strong{fill:var(--primary-text-color);font-weight:500}
     text.halo{paint-order:stroke;stroke:var(--card-background-color,var(--ha-card-background,#fff));stroke-width:4px;stroke-linejoin:round}
-    .track{fill:var(--divider-color)}.on,.onf{fill:var(--accent)}.off,.offf{fill:var(--secondary-text-color);opacity:.3}
+    .track{fill:var(--divider-color)}.on,.onf{fill:var(--accent)}.offf{fill:var(--secondary-text-color);opacity:.3}
     .knob,.dot{fill:var(--accent);stroke:var(--card-background-color,var(--ha-card-background,#fff));stroke-width:2.5}
-    .ink{fill:var(--primary-text-color)}
-    .arc{fill:none;stroke:var(--divider-color);stroke-width:7;stroke-linecap:round}.arc.lit{stroke:var(--accent)}
-    .tick{stroke:var(--secondary-text-color);stroke-width:1.2;opacity:.7}
-    .needle{stroke:var(--primary-text-color);stroke-width:2.5;stroke-linecap:round}
     .ray{stroke:var(--secondary-text-color);opacity:.3;stroke-width:2.5;stroke-linecap:round}.ray.lit{stroke:var(--accent);opacity:1}
     .max{fill:none;stroke:var(--secondary-text-color);stroke-width:1.5;stroke-dasharray:6 4}
     .base{stroke:var(--secondary-text-color);stroke-width:1;opacity:.5}
@@ -911,15 +898,15 @@
     }
 
     _light(W, lux, tr, tap) {
-      const style = this._config.light_style, p = lux === null ? 0 : lightPos(lux), value = tr("light_value");
+      const style = this._config.light_style, l = lux === null ? 0 : lux, value = tr("light_value");
       if (style === "rays") {
         /* The state has its own line here, so drop it from the value */
         const short = tr("light_value", { light_state: "" }).replace(/[\s,.;:·-]+$/, "");
-        return `<section class="rays"${tap}>${LIGHT.rays(W, p, tr, value)}<div><div class="sub">${esc(tr("light_label"))}</div>`
+        return `<section class="rays"${tap}>${LIGHT.rays(W, l, tr, value)}<div><div class="sub">${esc(tr("light_label"))}</div>`
           + `<div class="big">${esc(short)}</div><div class="sub">${esc(lux === null ? "" : tr(lightState(lux).key))}</div></div></section>`;
       }
       const head = `<div class="row sub"><span>${esc(tr("light_label"))}</span><span class="val">${esc(value)}</span></div>`;
-      return `<section${tap}>${head}${LIGHT[style] ? LIGHT[style](W, p, tr, value, this._id) : ""}</section>`;
+      return `<section${tap}>${head}${LIGHT[style] ? LIGHT[style](W, l, tr, value, `${this._id}l`, this._config.segment_colors) : ""}</section>`;
     }
 
     _uv(uv, vars, tr, tap) {
@@ -963,7 +950,7 @@
         { name: "horizon_fields", selector: { select: { multiple: true, mode: "dropdown", options: FIELDS.map((value) => ({ value, label: T[`field_${value}`] })) } } },
         { name: "moon", selector: { boolean: {} } },
       ] },
-      { type: "grid", name: "", schema: [choice("chart"), choice("light_style"), choice("uv_style"), choice("language")] },
+      { type: "grid", name: "", schema: [choice("chart"), choice("light_style"), choice("segment_colors"), choice("uv_style"), choice("language")] },
       { type: "grid", name: "", schema: [
         { name: "uv_hide_below", selector: { number: { min: 0, max: 11, step: 1, mode: "box" } } },
         { name: "accent_color", selector: { color_rgb: {} } },
@@ -1016,7 +1003,7 @@
     }
   }
 
-  MaiHaSolarCard.lib = { VERSION, TEXTS, TEXT_GROUPS, OPTIONS, FIELDS, DEFAULTS, elevation, sun, moon, moonPhase, sunWindow, clearSky, sunDay, uvBand, lightState };
+  MaiHaSolarCard.lib = { VERSION, TEXTS, TEXT_GROUPS, OPTIONS, FIELDS, DEFAULTS, elevation, sun, moon, moonPhase, sunWindow, clearSky, sunDay, uvBand, lightState, zonePos };
 
   if (!customElements.get(TAG)) {
     customElements.define(TAG, MaiHaSolarCard);

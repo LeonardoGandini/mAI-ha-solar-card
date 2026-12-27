@@ -51,6 +51,7 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 18px}lege
       <label for="language">Language<select id="language"></select></label>
       <label for="chart">Main chart<select id="chart"></select></label>
       <label for="light_style">Light style<select id="light_style"></select></label>
+      <label for="segment_colors">Segment colors<select id="segment_colors"></select></label>
       <label for="uv_style">UV style<select id="uv_style"></select></label>
       <label for="horizon_style">Horizon look<select id="horizon_style"></select></label>
       <label for="uv_hide_below">Hide UV below<input id="uv_hide_below" type="number" min="0" max="11" step="1"></label>
@@ -72,8 +73,8 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 18px}lege
   <div class="gal" id="hor"></div>
 </div></section>
 <section class="band sky"><div class="in">
-  <h2>Six ways to show the light</h2>
-  <p>All use a logarithmic scale, because daylight runs from about 10 lux at dusk to 100,000 in full sun. Move this slider to compare them.</p>
+  <h2>Ways to show the light</h2>
+  <p>From dark to direct sun. Segments and sky strip give each of the five zones the same width. Move this slider to compare them.</p>
   <label for="lx" style="max-width:460px;margin-top:14px">Lux <span id="lxOut"></span><input type="range" id="lx" min="0" max="5" step="0.005" value="3.875"></label>
   <div class="gal" id="lights"></div>
 </div></section>
@@ -127,8 +128,8 @@ const SC={
  edS:{n:'Edinburgh, June 21, light cloud',c:ED,t:Date.UTC(2026,5,21,15,0),k:.68},
  edW:{n:'Edinburgh, December 27, clear day',c:ED,t:Date.UTC(2026,11,27,11,0),k:.9},
  edN:{n:'Edinburgh, December 27, evening',c:ED,t:Date.UTC(2026,11,27,19,0),k:.5}};
-const names={horizon:'Horizon',scene:'Sky colors',plain:'Plain, theme colors',auto:'Same as Home Assistant',en:'English',it:'Italiano',clarity:'Measured vs. clear sky',arc:'Sun arc',none:'Hidden',bar:'Bar',segments:'Segments',ruler:'Ruler',meter:'Needle meter',sky:'Sky strip',rays:'Sun rays',text:'Text only',pill:'Number and message',scale:'Color scale'};
-let S={scene:'mi',now:SC.mi.t,cfg:{language:'en',chart:'horizon',horizon_style:'scene',horizon_fields:['dawn','noon','dusk'],moon:true,light_style:'segments',uv_style:'pill',uv_hide_below:0,accent_color:'#ef9f27'},texts:{}};
+const names={horizon:'Horizon',scene:'Sky colors',plain:'Plain, theme colors',auto:'Same as Home Assistant',en:'English',it:'Italiano',clarity:'Measured vs. clear sky',arc:'Sun arc',none:'Hidden',bar:'Bar',segments:'Segments',zones:'One color per zone',accent:'Shades of the accent',sky:'Sky strip',rays:'Sun rays',text:'Text only',pill:'Number and message',scale:'Color scale'};
+let S={scene:'mi',now:SC.mi.t,cfg:{language:'en',chart:'horizon',horizon_style:'scene',horizon_fields:['dawn','noon','dusk'],moon:true,light_style:'segments',segment_colors:'zones',uv_style:'pill',uv_hide_below:0,accent_color:'#ef9f27'},texts:{}};
 const wob=(k,t)=>Math.max(.08,Math.min(1.02,k*(1+(1-k)*.55*Math.sin(t/21e5)*Math.sin(t/93e4+1))));
 function read(s,t){const el=elevation(t,s.c.latitude,s.c.longitude),c=clearSky(el);
  if(s.real&&t===s.t)return{rad:63,lux:7500,uv:0};
@@ -142,7 +143,7 @@ const ENT={radiation_entity:'sensor.solar',lux_entity:'sensor.lux',uv_entity:'se
 function mount(host,cfg,h,now){const e=document.createElement('mai-ha-solar-card');e.previewNow=now;e.setConfig({...ENT,...cfg});e.hass=h;host.append(e);return e}
 const sceneHist=s=>t=>{const c=clearSky(elevation(t,s.c.latitude,s.c.longitude));return Math.round(c*wob(s.k,t)*10)/10};
 
-for(const k of ['language','chart','horizon_style','light_style','uv_style'])$(k).innerHTML=OPTIONS[k].map(o=>`<option value="${o}">${names[o]}</option>`).join('');
+for(const k of ['language','chart','horizon_style','light_style','segment_colors','uv_style'])$(k).innerHTML=OPTIONS[k].map(o=>`<option value="${o}">${names[o]}</option>`).join('');
 $('scene').innerHTML=Object.entries(SC).map(([k,s])=>`<option value="${k}">${s.n}</option>`).join('');
 $('texts').innerHTML=Object.entries(TEXT_GROUPS).map(([g,ks])=>`<div><h3>${{sky:'Sky and chart',horizon:'Horizon and moon',light:'Light',uv:'UV and protection'}[g]}</h3>${ks.map(k=>`<label for="t_${k}"><code>${k}</code><input id="t_${k}" data-k="${k}"></label>`).join('')}</div>`).join('');
 
@@ -163,7 +164,7 @@ function draw(){const s=SC[S.scene],d=sunDay(S.now,s.c.latitude,s.c.longitude,s.
 
 $('scene').onchange=e=>{S.scene=e.target.value;S.now=SC[S.scene].t;draw()};
 $('clock').oninput=e=>{const s=SC[S.scene];S.now=sunDay(S.now,s.c.latitude,s.c.longitude,s.c.time_zone).start+e.target.value*6e4;draw()};
-for(const k of ['language','chart','horizon_style','light_style','uv_style','accent_color'])$(k).oninput=e=>{S.cfg[k]=e.target.value;draw()};
+for(const k of ['language','chart','horizon_style','light_style','segment_colors','uv_style','accent_color'])$(k).oninput=e=>{S.cfg[k]=e.target.value;draw()};
 $('uv_hide_below').oninput=e=>{S.cfg.uv_hide_below=Math.max(0,Math.min(11,+e.target.value||0));draw()};
 $('moon').onchange=e=>{S.cfg.moon=e.target.checked;draw()};
 $('fields').onchange=()=>{S.cfg.horizon_fields=FIELDS.filter(f=>$('f_'+f).checked);draw()};
@@ -171,9 +172,9 @@ $('texts').oninput=e=>{const k=e.target.dataset.k;if(e.target.value)S.texts[k]=e
 $('reset').onclick=()=>{S.texts={};draw();$('said').textContent='Texts cleared'};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(yaml());$('said').textContent='Copied'}catch{getSelection().selectAllChildren($('yaml'));$('said').textContent='Selected, press Ctrl+C'}};
 
-const LS=[['bar','Value on a scale with landmarks.'],['segments','Five zones, read at a glance.'],['ruler','Fine ticks, like a light meter scale.'],['meter','Needle, like an analog light meter.'],['sky','Night to full sun, as colors.'],['rays','More light, more rays. The most compact.']];
-const lightCards=LS.map(([k,d])=>{const b=document.createElement('div');b.innerHTML=`<h3>${names[k]}</h3><p>${d}</p><div class="ha"></div>`;$('lights').append(b);
- return mount(b.lastChild,{language:'en',chart:'none',show_header:false,uv_style:'none',light_style:k},hass(MI,{rad:63,lux:7500,uv:0}),SC.mi.t)});
+const LS=[['Bar','Value on a scale with landmarks.',{light_style:'bar'}],['Segments, one color per zone','Five zones, the current one is taller.',{light_style:'segments'}],['Segments, accent color','Same zones in shades of your accent.',{light_style:'segments',segment_colors:'accent'}],['Sky strip','Night to full sun, as colors.',{light_style:'sky'}],['Sun rays','More light, more rays. The most compact.',{light_style:'rays'}],['Text only','Just the value.',{light_style:'text'}]];
+const lightCards=LS.map(([h,d,o])=>{const b=document.createElement('div');b.innerHTML=`<h3>${h}</h3><p>${d}</p><div class="ha"></div>`;$('lights').append(b);
+ return mount(b.lastChild,{language:'en',chart:'none',show_header:false,uv_style:'none',...o},hass(MI,{rad:63,lux:7500,uv:0}),SC.mi.t)});
 $('lx').oninput=()=>{const l=Math.round(Math.pow(10,+$('lx').value)),r=l>=1000?Math.round(l/100)*100:l;$('lxOut').textContent=r.toLocaleString('en-US');lightCards.forEach(c=>c.hass=hass(MI,{rad:63,lux:r,uv:0}))};
 $('lx').oninput();
 
