@@ -1,13 +1,13 @@
 /*
  * mAI HA Solar Card
- * Solar radiation, lux and UV index for Home Assistant, with a clear-sky
- * comparison calculated from the Home Assistant location.
+ * Sun horizon, solar radiation, lux and UV index for Home Assistant, with a
+ * clear-sky comparison calculated from the Home Assistant location.
  * No dependencies, no build step: this file is the source.
  *
  * Testing project, built with AI. See the README.
  */
 {
-  const VERSION = "0.1.0";
+  const VERSION = "0.2.0";
   const TAG = "mai-ha-solar-card";
 
   /* ------------------------------------------------------------------ */
@@ -20,6 +20,7 @@
       sky_cloudy: "Cloudy",
       sky_overcast: "Heavy overcast",
       sky_low_sun: "Low sun",
+      sky_twilight: "Twilight",
       sky_night: "Sun is down",
       sky_unknown: "Daylight",
       detail_day: "{clarity}% of the sun you could have now",
@@ -29,6 +30,27 @@
       chart_max: "Clear-sky max",
       chart_measured: "{radiation} W/m² measured",
       chart_possible: "{possible} possible",
+      horizon_now: "{radiation} W/m²",
+      horizon_max: "of {possible} possible",
+      field_sunrise: "Sunrise",
+      field_sunset: "Sunset",
+      field_dawn: "Dawn",
+      field_noon: "Solar noon",
+      field_dusk: "Dusk",
+      field_daylight: "Daylight",
+      field_azimuth: "Sun direction",
+      field_elevation: "Sun height",
+      field_moonrise: "Moonrise",
+      field_moonset: "Moonset",
+      field_moon_phase: "Moon",
+      moon_new: "New moon",
+      moon_waxing_crescent: "Waxing crescent",
+      moon_first_quarter: "First quarter",
+      moon_waxing_gibbous: "Waxing gibbous",
+      moon_full: "Full moon",
+      moon_waning_gibbous: "Waning gibbous",
+      moon_last_quarter: "Last quarter",
+      moon_waning_crescent: "Waning crescent",
       light_label: "Light",
       light_value: "{lux} lx, {light_state}",
       light_dark: "dark",
@@ -59,15 +81,37 @@
       sky_cloudy: "Nuvoloso",
       sky_overcast: "Molto coperto",
       sky_low_sun: "Sole basso",
+      sky_twilight: "Crepuscolo",
       sky_night: "Sole tramontato",
       sky_unknown: "Giorno",
-      detail_day: "{clarity}% del sole possibile in questo momento",
+      detail_day: "{clarity}% del sole possibile ora",
       detail_low_sun: "Solo {elevation}° sopra l'orizzonte",
       detail_night: "Alba alle {sunrise}",
       detail_unknown: "Tramonto alle {sunset}",
       chart_max: "Max a cielo sereno",
       chart_measured: "{radiation} W/m² misurati",
       chart_possible: "{possible} possibili",
+      horizon_now: "{radiation} W/m²",
+      horizon_max: "su {possible} possibili",
+      field_sunrise: "Alba",
+      field_sunset: "Tramonto",
+      field_dawn: "Aurora",
+      field_noon: "Mezzodì solare",
+      field_dusk: "Crepuscolo",
+      field_daylight: "Ore di luce",
+      field_azimuth: "Direzione sole",
+      field_elevation: "Altezza sole",
+      field_moonrise: "Sorge la luna",
+      field_moonset: "Tramonta la luna",
+      field_moon_phase: "Luna",
+      moon_new: "Luna nuova",
+      moon_waxing_crescent: "Falce crescente",
+      moon_first_quarter: "Primo quarto",
+      moon_waxing_gibbous: "Gibbosa crescente",
+      moon_full: "Luna piena",
+      moon_waning_gibbous: "Gibbosa calante",
+      moon_last_quarter: "Ultimo quarto",
+      moon_waning_crescent: "Falce calante",
       light_label: "Luce",
       light_value: "{lux} lx, {light_state}",
       light_dark: "buio",
@@ -95,8 +139,12 @@
   };
 
   const TEXT_GROUPS = {
-    sky: ["sky_clear", "sky_light_cloud", "sky_cloudy", "sky_overcast", "sky_low_sun", "sky_night",
+    sky: ["sky_clear", "sky_light_cloud", "sky_cloudy", "sky_overcast", "sky_low_sun", "sky_twilight", "sky_night",
       "detail_day", "detail_low_sun", "detail_night", "chart_max", "chart_measured", "chart_possible"],
+    horizon: ["horizon_now", "horizon_max", "field_sunrise", "field_sunset", "field_dawn", "field_noon", "field_dusk",
+      "field_daylight", "field_azimuth", "field_elevation", "field_moonrise", "field_moonset",
+      "moon_new", "moon_waxing_crescent", "moon_first_quarter", "moon_waxing_gibbous", "moon_full",
+      "moon_waning_gibbous", "moon_last_quarter", "moon_waning_crescent"],
     light: ["light_label", "light_value", "light_dark", "light_twilight", "light_dull", "light_bright",
       "light_direct", "mark_dusk", "mark_office", "mark_overcast", "mark_sun"],
     uv: ["uv_label", "uv_low", "uv_moderate", "uv_high", "uv_very_high", "uv_extreme",
@@ -115,6 +163,8 @@
       auto: "Same as Home Assistant", clarity: "Measured vs. clear sky", arc: "Sun arc", none: "Hidden",
       bar: "Bar", segments: "Segments", ruler: "Ruler", meter: "Needle meter", sky: "Sky strip", rays: "Sun rays",
       text: "Text only", pill: "Number and message", scale: "Color scale",
+      horizon: "Horizon", horizon_style: "Horizon look", horizon_fields: "Values under the horizon", moon: "Show the moon",
+      scene: "Sky colors", plain: "Plain, theme colors", _hor: "Horizon", _horizon: "Horizon and moon texts",
     },
     it: {
       name: "Titolo (vuoto = nome della posizione)", radiation_entity: "Sensore radiazione solare (W/m²)",
@@ -126,18 +176,23 @@
       auto: "Come Home Assistant", clarity: "Misurato e cielo sereno", arc: "Arco del sole", none: "Nascosto",
       bar: "Barra", segments: "Segmenti", ruler: "Righello", meter: "Lancetta", sky: "Striscia cielo", rays: "Raggi di sole",
       text: "Solo testo", pill: "Numero e messaggio", scale: "Scala a colori",
+      horizon: "Orizzonte", horizon_style: "Aspetto orizzonte", horizon_fields: "Valori sotto l'orizzonte", moon: "Mostra la luna",
+      scene: "Colori del cielo", plain: "Semplice, colori del tema", _hor: "Orizzonte", _horizon: "Testi orizzonte e luna",
     },
   };
 
   const OPTIONS = {
     language: ["auto", "en", "it"],
-    chart: ["clarity", "arc", "none"],
+    chart: ["horizon", "clarity", "arc", "none"],
+    horizon_style: ["scene", "plain"],
     light_style: ["bar", "segments", "ruler", "meter", "sky", "rays", "text", "none"],
     uv_style: ["pill", "scale", "none"],
   };
 
+  const FIELDS = ["sunrise", "sunset", "dawn", "noon", "dusk", "daylight", "azimuth", "elevation", "moonrise", "moonset", "moon_phase"];
+
   const DEFAULTS = {
-    language: "auto", chart: "clarity", light_style: "bar", uv_style: "pill",
+    language: "auto", chart: "horizon", horizon_style: "scene", horizon_fields: ["dawn", "noon", "dusk"], moon: true, light_style: "bar", uv_style: "pill",
     uv_hide_below: 0, show_header: true, history: true, accent_color: "#ef9f27",
   };
 
@@ -165,9 +220,19 @@
   const sin = (d) => Math.sin(d * RAD), cos = (d) => Math.cos(d * RAD);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  /* Sun elevation in degrees (NOAA equations) */
-  function elevation(ms, lat, lon) {
-    const T = (ms / DAY + 2440587.5 - 2451545) / 36525;
+  const wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
+  const centuries = (ms) => (ms / DAY + 2440587.5 - 2451545) / 36525;
+
+  /* Height and compass direction from hour angle and declination, in degrees */
+  function toSky(lat, ha, dec) {
+    const el = Math.asin(clamp(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(ha), -1, 1)) / RAD;
+    const az = Math.atan2(sin(ha), cos(ha) * sin(lat) - Math.tan(dec * RAD) * cos(lat)) / RAD + 180;
+    return { el, az, ha };
+  }
+
+  /* Sun position (NOAA equations) */
+  function sun(ms, lat, lon) {
+    const T = centuries(ms);
     const L = (280.46646 + T * (36000.76983 + T * 0.0003032)) % 360;
     const M = 357.52911 + T * (35999.05029 - 0.0001537 * T);
     const e = 0.016708634 - T * (0.000042037 + 0.0000001267 * T);
@@ -179,8 +244,62 @@
     const y = Math.tan((ob / 2) * RAD) ** 2;
     const eot = (4 / RAD) * (y * sin(2 * L) - 2 * e * sin(M) + 4 * e * y * sin(M) * cos(2 * L)
       - 0.5 * y * y * sin(4 * L) - 1.25 * e * e * sin(2 * M));
-    const ha = ((ms % DAY) / 6e4 + eot + 4 * lon) / 4 - 180;
-    return Math.asin(clamp(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(ha), -1, 1)) / RAD;
+    return { ...toSky(lat, wrap(((ms % DAY) / 6e4 + eot + 4 * lon) / 4 - 180), dec), dec, lam };
+  }
+  const elevation = (ms, lat, lon) => sun(ms, lat, lon).el;
+
+  /* Moon position and phase (low precision series of the Astronomical Almanac, about 0.3°) */
+  function moon(ms, lat, lon) {
+    const T = centuries(ms);
+    const lam = 218.32 + 481267.881 * T + 6.29 * sin(135 + 477198.87 * T) - 1.27 * sin(259.3 - 413335.36 * T)
+      + 0.66 * sin(235.7 + 890534.22 * T) + 0.21 * sin(269.9 + 954397.74 * T) - 0.19 * sin(357.5 + 35999.05 * T) - 0.11 * sin(186.5 + 966404.03 * T);
+    const bet = 5.13 * sin(93.3 + 483202.02 * T) + 0.28 * sin(228.2 + 960400.89 * T) - 0.28 * sin(318.3 + 6003.15 * T) - 0.17 * sin(217.6 - 407332.21 * T);
+    const par = 0.9508 + 0.0518 * cos(135 + 477198.87 * T) + 0.0095 * cos(259.3 - 413335.36 * T) + 0.0078 * cos(235.7 + 890534.22 * T);
+    const ob = 23.4393 - 0.013 * T, sidereal = 280.46061837 + 360.98564736629 * (T * 36525) + lon;
+    const equator = (l, b) => ({
+      ra: Math.atan2(sin(l) * cos(ob) - Math.tan(b * RAD) * sin(ob), cos(l)) / RAD,
+      dec: Math.asin(sin(b) * cos(ob) + cos(b) * sin(ob) * sin(l)) / RAD,
+    });
+    const s = sun(ms, lat, lon), S = equator(s.lam, 0), m = equator(lam, bet);
+    const pos = toSky(lat, wrap(sidereal - m.ra), m.dec);
+    const age = (((lam - s.lam) % 360) + 360) % 360;
+    /* Angle of the lit side as seen from the ground, counterclockwise from straight up */
+    const d = S.ra - m.ra;
+    const limb = Math.atan2(cos(S.dec) * sin(d), sin(S.dec) * cos(m.dec) - cos(S.dec) * sin(m.dec) * cos(d)) / RAD;
+    const tilt = Math.atan2(sin(pos.ha), Math.tan(lat * RAD) * cos(m.dec) - sin(m.dec) * cos(pos.ha)) / RAD;
+    return { ...pos, el: pos.el - par * cos(pos.el), age, lit: (1 - cos(bet) * cos(age)) / 2, limb: limb - tilt };
+  }
+  const MOONS = ["new", "waxing_crescent", "first_quarter", "waxing_gibbous", "full", "waning_gibbous", "last_quarter", "waning_crescent"];
+  const moonPhase = (age) => `moon_${MOONS[Math.round(age / 45) % 8]}`;
+
+  /* First time `height` passes `level` in a list of times, going up (dir 1) or down (dir -1) */
+  function crossing(times, height, level, dir) {
+    for (let i = 1; i < times.length; i++) {
+      let lo = times[i - 1], hi = times[i];
+      if ((height(lo) - level) * dir >= 0 || (height(hi) - level) * dir < 0) continue;
+      for (let k = 0; k < 14; k++) {
+        const m = (lo + hi) / 2;
+        if ((height(m) - level) * dir < 0) lo = m; else hi = m;
+      }
+      return (lo + hi) / 2;
+    }
+    return null;
+  }
+
+  /* The 24 hours around the nearest solar noon, for the horizon chart */
+  function sunWindow(ms, lat, lon) {
+    let noon = ms - sun(ms, lat, lon).ha * 24e4;
+    noon -= sun(noon, lat, lon).ha * 24e4;
+    const start = noon - DAY / 2, end = noon + DAY / 2, times = [];
+    for (let i = 0; i <= 144; i++) times.push(start + i * 6e5);
+    const h = (t) => elevation(t, lat, lon), up = times.slice(0, 73), down = times.slice(72);
+    const hm = (t) => moon(t, lat, lon).el;
+    return {
+      start, end, noon, pts: times.map((t) => ({ t, el: h(t) })), peak: h(noon), low: Math.min(h(start), h(end)),
+      rise: crossing(up, h, HORIZON, 1), set: crossing(down, h, HORIZON, -1),
+      dawn: crossing(up, h, -6, 1), dusk: crossing(down, h, -6, -1),
+      moonrise: crossing(times, hm, HORIZON, 1), moonset: crossing(times, hm, HORIZON, -1),
+    };
   }
 
   /* Radiation on a flat surface under a cloudless sky, in W/m² (Haurwitz) */
@@ -248,6 +367,27 @@
       limit = right - w - 8;
       return right - w < 0 ? "" : label(right - w / 2, y, "middle", s);
     }).join("");
+  }
+
+  const mix = (a, b, k) => {
+    const c = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)), A = c(a), B = c(b);
+    return `#${A.map((v, i) => Math.round(v + (B[i] - v) * clamp(k, 0, 1)).toString(16).padStart(2, "0")).join("")}`;
+  };
+  /* Sky color at the top and at the horizon, by sun height */
+  const SKY = [[-18, "#070b1f", "#18214a"], [-10, "#121a42", "#3f4079"], [-4, "#2a3265", "#c0705a"], [0, "#374a80", "#f0a067"],
+    [6, "#38639d", "#f4cd9c"], [15, "#2667a8", "#a6d2f1"], [90, "#1f5fa3", "#93ccf5"]];
+  function skyColors(el, clear) {
+    let i = SKY.findIndex((k) => el < k[0]);
+    if (i < 0) i = SKY.length - 1;
+    const a = SKY[Math.max(0, i - 1)], b = SKY[i], k = a === b ? 0 : (el - a[0]) / (b[0] - a[0]);
+    const grey = (1 - clear) * 0.85 * clamp((el + 4) / 8, 0, 1);
+    const top = mix(mix(a[1], b[1], k), "#535f6c", grey), low = mix(mix(a[2], b[2], k), "#a9b3bc", grey);
+    return { top, low, ground: mix(top, "#060d1a", 0.52), night: mix(top, "#1a1c4a", 0.6) };
+  }
+  const CLOUD = "M-20 8a8 8 0 0 1 0-16a12 12 0 0 1 22-5a9 9 0 0 1 14 6a7.5 7.5 0 0 1 4 15z";
+  function moonShape(r, lit) {
+    const e = n1(r * Math.abs(1 - 2 * lit));
+    return `M0-${r}A${r} ${r} 0 0 1 0 ${r}A${e} ${r} 0 0 ${lit < 0.5 ? 0 : 1} 0-${r}Z`;
   }
 
   const LIGHT = {
@@ -342,6 +482,25 @@
     .gap{stroke:var(--secondary-text-color);stroke-width:1.5;opacity:.45}
     .ring{fill:var(--card-background-color,var(--ha-card-background,#fff));stroke:var(--secondary-text-color);stroke-width:1.5}
     .path{fill:none;stroke:var(--divider-color);stroke-width:2.5}.path.day{stroke:var(--accent);opacity:.4}.path.done{stroke:var(--accent)}
+    .scene{position:relative;margin:-16px -16px 0;overflow:hidden;--ink:#fff;--dim:rgba(255,255,255,.9);--rim:rgba(255,255,255,.75);--sun:#ffd45e}
+    .scene.plain{--ink:var(--primary-text-color);--dim:var(--secondary-text-color);--rim:var(--secondary-text-color);--sun:var(--accent)}
+    .scene .hd,.scene .fields{position:relative;z-index:1;padding:16px 16px 0}
+    .scene .hd{display:flex;justify-content:space-between;gap:12px;color:var(--ink)}
+    .scene .hd>div:last-child{text-align:right;flex:none}
+    .scene .sub{color:var(--dim)}.scene .num{font-size:18px;font-weight:500;line-height:1.6;margin-top:2px;padding-top:3px}
+    .scene svg{margin:0;max-width:none}.scene text{fill:var(--ink)}
+    .scene .fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;padding:4px 16px 16px;color:var(--ink)}
+    .fields div{font-size:15px;font-weight:500;line-height:1.35;font-variant-numeric:tabular-nums}
+    .fields span{display:block;font-size:12px;font-weight:400;color:var(--dim)}
+    .fields div:nth-child(3n+2){text-align:center}.fields div:nth-child(3n){text-align:right}
+    .scene:last-child{margin-bottom:-16px}.scene .mini{display:inline-block;vertical-align:-2px;margin-right:5px}
+    .scene+section{border-top:0;margin-top:0}.scene.plain+section{border-top:1px solid var(--divider-color);margin-top:0}
+    .hp{fill:none;stroke:var(--rim);stroke-width:1.6}.hl{stroke:var(--rim);stroke-width:1.2}
+    .hd2{fill:#fff;opacity:.2}.plain .hd2{fill:#8fbbe8;opacity:.45}.hn{opacity:.9}.plain .hn{fill:#454789;opacity:.85}
+    .got{fill:var(--sun);opacity:.62}.gotline{fill:none;stroke:var(--sun);stroke-width:1.6;stroke-linejoin:round}
+    .drop{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:2 3;opacity:.8}.gotdot{fill:var(--sun);stroke:var(--ink);stroke-width:1.5}
+    .sun0{fill:none;stroke:var(--sun);stroke-width:1.6;opacity:.75}.sun1{fill:var(--sun)}
+    .moon0{fill:#2b3150}.moon1{fill:#f4edd6}.crater{fill:#8a8468;opacity:.28}.plain .moon0{fill:#8b8f9c}.plain .moon1{fill:#e9d9a0}
     .rays{display:flex;align-items:center;gap:16px}.rays svg{margin:0;flex:none}
     .rays .big{font-size:22px;margin:0}
     .pill{display:inline-block;min-width:26px;text-align:center;border-radius:6px;padding:1px 7px;font-weight:500;margin-right:8px}
@@ -374,6 +533,8 @@
           throw new Error(`${key}: "${config[key]}" is not valid. Use one of: ${OPTIONS[key].join(", ")}`);
         }
       }
+      const wrong = [].concat(config.horizon_fields || []).find((f) => !FIELDS.includes(f));
+      if (wrong) throw new Error(`horizon_fields: "${wrong}" is not valid. Use any of: ${FIELDS.join(", ")}`);
       this._config = { ...DEFAULTS, ...config, texts: config.texts || {} };
       this._draw();
     }
@@ -459,18 +620,25 @@
       return this._cache.get(key);
     }
 
+    _window(ms, p) {
+      const old = this._win;
+      if (old && old.key === `${p.lat},${p.lon}` && ms >= old.start && ms < old.end) return old;
+      this._win = { ...sunWindow(ms, p.lat, p.lon), key: `${p.lat},${p.lon}` };
+      return this._win;
+    }
+
     /* Today's radiation from the recorder, averaged into 5 minute steps */
-    async _loadHistory(day) {
+    async _loadHistory(start) {
       const id = this._config.radiation_entity, h = this._hass;
-      if (!id || !h.callWS || !this._config.history || this._config.chart !== "clarity") return;
-      const now = this._now, key = [id, day.start, Math.floor(now / 3e5)].join();
+      if (!id || !h.callWS || !this._config.history || !["clarity", "horizon"].includes(this._config.chart)) return;
+      const now = this._now, from = Math.round(start / 6e5) * 6e5, key = [id, from, Math.floor(now / 3e5)].join();
       if (key === this._histKey) return;
-      if (!this._histKey.startsWith(`${id},${day.start},`)) this._hist = [];
+      if (!this._histKey.startsWith(`${id},${from},`)) this._hist = [];
       this._histKey = key;
       try {
         const res = await h.callWS({
           type: "history/history_during_period", entity_ids: [id],
-          start_time: new Date(day.start).toISOString(), end_time: new Date(now).toISOString(),
+          start_time: new Date(from).toISOString(), end_time: new Date(now).toISOString(),
           minimal_response: true, no_attributes: true, significant_changes_only: false,
         });
         if (key !== this._histKey) return;
@@ -516,7 +684,7 @@
       const c = this._config, root = this.shadowRoot.getElementById("out"), lang = this._lang();
       const accent = Array.isArray(c.accent_color) ? `rgb(${c.accent_color.join(",")})` : c.accent_color;
       const raw = (k) => c.texts[k] || TEXTS[lang][k];
-      if (!this._entities().length) {
+      if (!this._entities().length && !["horizon", "arc"].includes(c.chart)) {
         root.innerHTML = `<ha-card><div class="sub">${esc(raw("no_sensor"))}</div></ha-card>`;
         return;
       }
@@ -541,6 +709,7 @@
       const tr = (k, swap) => raw(k).replace(/\{(\w+)\}/g, (m, v) => (swap && v in swap ? swap[v] : v in vars ? vars[v] : m));
 
       let sky = "sky_night", detail = "detail_night";
+      if (!up && el > -6) sky = "sky_twilight";
       if (up && rad === null) { sky = "sky_unknown"; detail = "detail_unknown"; }
       else if (lowSun) { sky = "sky_low_sun"; detail = "detail_low_sun"; }
       else if (up) {
@@ -549,8 +718,12 @@
       }
 
       const tap = (id) => (id ? ` data-e="${esc(id)}" role="button" tabindex="0"` : "");
-      let html = "";
-      if (c.show_header || c.chart !== "none") {
+      let html = "", start = day.start;
+      if (c.chart === "horizon") {
+        const win = this._window(now, p);
+        start = win.start;
+        html += this._horizon(win, now, p, { el, rad, ratio, lowSun, up, sky, detail }, vars, tr, tap(c.radiation_entity || (this._hass.states["sun.sun"] ? "sun.sun" : "")));
+      } else if (c.show_header || c.chart !== "none") {
         html += `<div${tap(c.radiation_entity)}>`;
         if (c.show_header) html += `<div class="row sub"><span>${esc(p.name)}</span><span>${esc(vars.time)}</span></div>`;
         html += `<div class="big">${esc(tr(sky))}</div><div class="sub">${esc(tr(detail))}</div>`;
@@ -569,7 +742,108 @@
         n.addEventListener("click", open);
         n.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
       });
-      this._loadHistory(day);
+      this._loadHistory(start);
+    }
+
+    /* The sun's real path over 24 hours. The area under it fills by the share of
+       possible sun that was measured: up to the path when clear, low when cloudy. */
+    _horizon(win, now, p, sky, vars, tr, tap) {
+      const c = this._config, id = this._id, W = Math.max(250, this._width - 2), scene = c.horizon_style === "scene";
+      const base = 122, H = 170, { el } = sky, peak = Math.max(win.peak, 1);
+      /* Higher in summer, lower in winter, but never too flat to read */
+      const rise = 50 + 56 * clamp(peak / 65, 0, 1), drop = 26, slope = rise / peak;
+      const X = (t) => ((t - win.start) / (win.end - win.start)) * W;
+      /* Below the horizon the curve levels off, with the same slope at the crossing */
+      const Y = (e) => (e >= 0 ? base - e * slope : base + drop * (1 - Math.exp((e * slope) / drop)));
+      const line = (list) => list.map(([x, y], i) => `${i ? "L" : "M"}${n1(x)} ${n1(y)}`).join("");
+      const path = line(win.pts.map((q) => [X(q.t), Y(q.el)])), area = `${path}L${W} ${base}L0 ${base}Z`, x = X(now), y = Y(el);
+      const clear = sky.ratio === null || !sky.up ? 1 : clamp(sky.lowSun ? Math.max(sky.ratio, 0.6) : sky.ratio, 0, 1);
+      const col = skyColors(el, clear);
+
+      /* Measured share of the possible sun, along the path */
+      const share = this._hist.filter((q) => q.t >= win.start && q.t < now).map((q) => ({ ...q, el: elevation(q.t, p.lat, p.lon) }));
+      if (sky.rad !== null) share.push({ t: now, v: sky.rad, el });
+      const got = share.filter((q) => q.el > 0).map((q) => [X(q.t), base - (base - Y(q.el)) * clamp(q.v / Math.max(clearSky(q.el), 15), 0, 1)]);
+
+      let out = `<defs><clipPath id="${id}d"><rect width="${n1(x)}" height="${base}"/></clipPath><clipPath id="${id}n"><rect y="${base}" width="${n1(x)}" height="80"/></clipPath>`
+        + `<clipPath id="${id}u"><rect y="-300" width="${W}" height="${300 + base}"/></clipPath>`
+        + `<linearGradient id="${id}s" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-96" y2="${base}"><stop offset="0" stop-color="${col.top}"/><stop offset=".42" stop-color="${mix(col.top, col.low, 0.1)}"/><stop offset="1" stop-color="${col.low}"/></linearGradient>`
+        + `<radialGradient id="${id}g"><stop offset="0" stop-color="#fff3c4" stop-opacity=".95"/><stop offset=".35" stop-color="#ffe08a" stop-opacity=".45"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></radialGradient></defs>`;
+      if (scene) {
+        out += `<rect y="-300" width="${W}" height="${300 + base}" fill="url(#${id}s)"/><rect y="${base}" width="${W}" height="400" fill="${col.ground}"/>`;
+        const dark = clamp((-el - 5) / 8, 0, 1);
+        if (dark > 0) {
+          for (let i = 0; i < 34; i++) {
+            const sx = (i * 0.61803 + 0.07) % 1, sy = (i * 0.75487 + 0.13) % 1;
+            out += `<circle cx="${n1(sx * W)}" cy="${n1(-92 + sy * (base + 78))}" r="${i % 5 ? 0.8 : 1.3}" fill="#fff" opacity="${(dark * (0.35 + (i % 4) * 0.18)).toFixed(2)}"/>`;
+          }
+        }
+      }
+      out += `<path d="${area}" clip-path="url(#${id}n)" class="hn"${scene ? ` style="fill:${col.night}"` : ""}/>`;
+      out += `<path d="${area}" clip-path="url(#${id}d)" class="hd2"/>`;
+      if (got.length > 1) {
+        out += `<path d="${line(got)}L${n1(got[got.length - 1][0])} ${base}L${n1(got[0][0])} ${base}Z" class="got"/><path d="${line(got)}" class="gotline"/>`;
+      }
+
+      if (scene && sky.up) out += `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(24 + 34 * clear)}" fill="url(#${id}g)" opacity="${n1(0.25 + 0.75 * clear)}" clip-path="url(#${id}u)"/>`;
+      out += `<path d="${path}" class="hp"/><path d="M0 ${base}H${W}" class="hl"/>`;
+      if (c.moon) {
+        const m = moon(now, p.lat, p.lon), mx = clamp((0.5 + m.ha / 360) * W, 14, W - 14);
+        const my = m.el >= 0 ? base - 12 - (m.el / 90) * 96 : base + 12 + (-m.el / 90) * 26;
+        out += `<g transform="translate(${n1(mx)} ${n1(my)}) rotate(${n1(270 - m.limb)})" opacity="${m.el > HORIZON ? 1 : 0.5}">`
+          + `<circle r="9" class="moon0"${sky.up ? ' style="opacity:.28"' : ""}/><path d="${moonShape(9, m.lit)}" class="moon1"/><g class="crater"><circle cx="3" cy="-3" r="1.9"/><circle cx="4" cy="3.4" r="1.2"/><circle cx="-2.6" cy="2" r="1.6"/></g></g>`;
+      }
+      if (got.length && sky.up && sky.rad !== null) {
+        const gy = got[got.length - 1][1];
+        out += `<path d="M${n1(x)} ${base}V${n1(y)}" class="drop"/>` + (gy - y > 18 ? `<circle cx="${n1(x)}" cy="${n1(gy)}" r="4" class="gotdot"/>` : "");
+      }
+      out += `<circle cx="${n1(x)}" cy="${n1(y)}" r="12" class="sun0"/><circle cx="${n1(x)}" cy="${n1(y)}" r="12" class="sun1" clip-path="url(#${id}u)"/>`;
+      if (scene && sky.up && clear < 0.85) {
+        const spots = [[x + 9, y + 8, 0.85], [W * 0.15, 44, 0.9], [W * 0.86, 36, 1.15], [W * 0.41, 24, 0.7], [W * 0.68, 26, 0.75], [W * 0.27, 26, 0.6]];
+        spots.slice(0, 1 + Math.round((1 - clear) * 6)).forEach(([cx, cy, k], i) => {
+          out += `<path d="${CLOUD}" transform="translate(${n1(cx)} ${n1(cy)}) scale(${k})" fill="#fff" opacity="${i ? (0.18 + 0.3 * (1 - clear)).toFixed(2) : 0.96}"/>`;
+        });
+      }
+      const time = (t) => this._time(t, p.tz);
+      if (win.rise !== null && win.set !== null) {
+        const a = `↑ ${time(win.rise)}`, b = `↓ ${time(win.set)}`;
+        /* On very short days, move the two times outward so they don't touch */
+        const push = Math.max(0, (textWidth(a) + textWidth(b) + 14 - (X(win.set) - X(win.rise))) / 2) - 2;
+        out += label(X(win.rise) - push, base + 18, "start", a) + label(X(win.set) + push, base + 18, "end", b);
+      }
+
+      const fields = c.horizon_fields || [];
+      let html = `<div class="scene ${scene ? "" : "plain"}"${tap}><div class="hd"><div>`;
+      if (c.show_header) html += `<div class="sub">${esc(p.name)}</div>`;
+      html += `<div class="big">${esc(tr(sky.sky))}</div><div class="sub">${esc(tr(sky.detail))}</div></div><div>`;
+      if (c.show_header) html += `<div class="sub">${esc(vars.time)}</div>`;
+      if (sky.up && sky.rad !== null) html += `<div class="num">${esc(tr("horizon_now"))}</div><div class="sub">${esc(tr("horizon_max"))}</div>`;
+      html += `</div></div>${svg(W, fields.length ? H - 14 : H - 24, `${tr(sky.sky)}, ${tr(sky.detail)}`, out)}`;
+      if (fields.length) {
+        const value = this._fields(win, now, p, tr);
+        html += `<div class="fields">${fields.map((f) => {
+          if (f !== "moon_phase") return `<div><span>${esc(tr(`field_${f}`))}</span>${esc(value[f]())}</div>`;
+          const m = moon(now, p.lat, p.lon);
+          return `<div><span>${esc(tr(moonPhase(m.age)))}</span><svg class="mini" viewBox="-10 -10 20 20" width="16" height="16" aria-hidden="true"><g transform="rotate(${n1(270 - m.limb)})"><circle r="9" class="moon0"/><path d="${moonShape(9, m.lit)}" class="moon1"/></g></svg>${Math.round(m.lit * 100)}%</div>`;
+        }).join("")}</div>`;
+      }
+      return `${html}</div>`;
+    }
+
+    _fields(win, now, p, tr) {
+      const time = (t) => () => this._time(t, p.tz), s = sun(now, p.lat, p.lon);
+      const points = this._lang() === "it" ? ["N", "NE", "E", "SE", "S", "SO", "O", "NO"] : ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+      return {
+        sunrise: time(win.rise), sunset: time(win.set), dawn: time(win.dawn), noon: time(win.noon), dusk: time(win.dusk),
+        moonrise: time(win.moonrise), moonset: time(win.moonset),
+        daylight: () => {
+          if (win.rise === null || win.set === null) return win.peak > HORIZON ? "24 h" : "0 h";
+          const m = Math.round((win.set - win.rise) / 6e4);
+          return `${Math.floor(m / 60)} h ${m % 60} min`;
+        },
+        azimuth: () => `${Math.round(s.az)}° ${points[Math.round(s.az / 45) % 8]}`,
+        elevation: () => `${this._number(s.el, 1)}°`,
+      };
     }
 
     _clarity(W, day, now, rad, possible, tr, tz) {
@@ -671,7 +945,7 @@
   };
   const toHex = (c) => (Array.isArray(c) ? `#${c.map((x) => Math.round(x).toString(16).padStart(2, "0")).join("")}` : c);
 
-  function editorSchema(L) {
+  function editorSchema(L, T) {
     const sensor = (name) => ({ name, selector: { entity: { filter: [{ domain: "sensor" }] } } });
     const optionLabel = (name, value) => (name === "language" && value !== "auto" ? { en: "English", it: "Italiano" }[value] : L[value]);
     const choice = (name) => ({
@@ -684,13 +958,18 @@
     return [
       { name: "name", selector: { text: {} } },
       sensor("radiation_entity"), sensor("lux_entity"), sensor("uv_entity"),
+      { type: "expandable", title: L._hor, icon: "mdi:weather-sunset", schema: [
+        choice("horizon_style"),
+        { name: "horizon_fields", selector: { select: { multiple: true, mode: "dropdown", options: FIELDS.map((value) => ({ value, label: T[`field_${value}`] })) } } },
+        { name: "moon", selector: { boolean: {} } },
+      ] },
       { type: "grid", name: "", schema: [choice("chart"), choice("light_style"), choice("uv_style"), choice("language")] },
       { type: "grid", name: "", schema: [
         { name: "uv_hide_below", selector: { number: { min: 0, max: 11, step: 1, mode: "box" } } },
         { name: "accent_color", selector: { color_rgb: {} } },
         { name: "show_header", selector: { boolean: {} } },
       ] },
-      texts("sky", "mdi:weather-partly-cloudy"), texts("light", "mdi:brightness-6"), texts("uv", "mdi:sunglasses"),
+      texts("sky", "mdi:weather-partly-cloudy"), texts("horizon", "mdi:moon-waning-crescent"), texts("light", "mdi:brightness-6"), texts("uv", "mdi:sunglasses"),
       { type: "expandable", title: L._loc, icon: "mdi:map-marker-outline", schema: [
         { type: "grid", name: "", schema: [
           { name: "latitude", selector: { number: { min: -90, max: 90, step: "any", mode: "box" } } },
@@ -716,7 +995,7 @@
       if (lang !== this._lang) {
         const L = EDITOR[lang], T = TEXTS[lang];
         this._lang = lang;
-        this._form.schema = editorSchema(L);
+        this._form.schema = editorSchema(L, T);
         this._form.computeLabel = (s) => L[s.name] || (T[s.name] ? s.name.replace(/_/g, " ") : s.title || s.name);
         this._form.computeHelper = (s) => (T[s.name] ? `${L._default}: ${T[s.name]}` : undefined);
       }
@@ -730,14 +1009,14 @@
       const keep = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v !== null && v !== undefined));
       const config = keep({ ...value, accent_color: toHex(value.accent_color), texts: keep(value.texts || {}) });
       if (!Object.keys(config.texts).length) delete config.texts;
-      for (const [k, v] of Object.entries(DEFAULTS)) if (config[k] === v) delete config[k];
+      for (const [k, v] of Object.entries(DEFAULTS)) if (JSON.stringify(config[k]) === JSON.stringify(v)) delete config[k];
       this._config = config;
       this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
       this._render();
     }
   }
 
-  MaiHaSolarCard.lib = { VERSION, TEXTS, TEXT_GROUPS, OPTIONS, elevation, clearSky, sunDay, uvBand, lightState };
+  MaiHaSolarCard.lib = { VERSION, TEXTS, TEXT_GROUPS, OPTIONS, FIELDS, DEFAULTS, elevation, sun, moon, moonPhase, sunWindow, clearSky, sunDay, uvBand, lightState };
 
   if (!customElements.get(TAG)) {
     customElements.define(TAG, MaiHaSolarCard);

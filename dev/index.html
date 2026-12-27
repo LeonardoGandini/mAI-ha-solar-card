@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Solar card playground</title>
-<meta name="claude:search" content="Live preview and configurator for a custom Home Assistant dashboard card that shows solar radiation, lux and UV index. Pick a place and time, switch chart, light and UV styles, change language between English and Italian, rewrite every text and copy the YAML. Bright yellow header band with white cards. Also known as mAI HA Solar Card, Lovelace card demo.">
+<meta name="claude:search" content="Live preview and configurator for a custom Home Assistant dashboard card with a sun and moon horizon, solar radiation, lux and UV index. Pick a place and time, switch chart, light and UV styles, change language between English and Italian, rewrite every text and copy the YAML. Bright yellow header band with white cards. Also known as mAI HA Solar Card, Lovelace card demo.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Roboto:wght@400;500&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#15181d);--ink:light-dark(#1c1a14,#f3f1ea);--mute:light-dark(#5d5a50,#a9abb0);--sun:light-dark(#ffcb3d,#4a3500);--sky:light-dark(#d9eefb,#17303f);--line:light-dark(#d9d6cb,#343840);--field:light-dark(#fff,#1f2329)}
@@ -35,9 +35,11 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;overflow-
 .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,4vw,56px);align-items:start}
 .ctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;margin-top:20px}
 .wide{grid-column:1/-1}
-.stage{max-width:460px;width:100%;margin-inline:auto}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 18px}legend{font-size:14px;padding:0}
+.tick{display:flex;align-items:center;gap:8px;min-height:44px}.tick input{width:20px;min-height:20px;height:20px;margin:0;accent-color:#9a6000}
+.stage{max-width:460px;width:100%;margin-inline:auto;position:sticky;top:16px}
 .note{font-size:14px;color:var(--ink);margin-top:10px}
-@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.stage{order:-1}}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.stage{order:-1;position:static}}
 </style>
 <section class="band sun"><div class="in top">
   <div>
@@ -50,8 +52,11 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;overflow-
       <label for="chart">Main chart<select id="chart"></select></label>
       <label for="light_style">Light style<select id="light_style"></select></label>
       <label for="uv_style">UV style<select id="uv_style"></select></label>
+      <label for="horizon_style">Horizon look<select id="horizon_style"></select></label>
       <label for="uv_hide_below">Hide UV below<input id="uv_hide_below" type="number" min="0" max="11" step="1"></label>
       <label for="accent_color">Accent color<input id="accent_color" type="color" style="padding:4px"></label>
+      <label class="tick" for="moon"><input id="moon" type="checkbox"> Show the moon</label>
+      <fieldset class="wide" id="fields"><legend>Values under the horizon</legend></fieldset>
     </div>
   </div>
   <div class="stage"><div class="ha" id="main"></div><p class="note" id="sceneNote"></p></div>
@@ -61,6 +66,11 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;overflow-
 .gal{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:26px 22px;margin-top:22px}
 .gal p{font-size:15px;margin-bottom:10px}
 </style>
+<section class="band"><div class="in">
+  <h2>One horizon, any moment</h2>
+  <p>The line is the sun's real path over 24 hours. The yellow area is the share of possible sun that was measured: it touches the line under a clear sky and stays low under cloud. Sample values.</p>
+  <div class="gal" id="hor"></div>
+</div></section>
 <section class="band sky"><div class="in">
   <h2>Six ways to show the light</h2>
   <p>All use a logarithmic scale, because daylight runs from about 10 lux at dusk to 100,000 in full sun. Move this slider to compare them.</p>
@@ -109,7 +119,7 @@ customElements.define('ha-card',class extends HTMLElement{constructor(){super();
 <script src="../dist/mai-ha-solar-card.js"></script>
 <script>
 {
-const $=i=>document.getElementById(i),Card=customElements.get('mai-ha-solar-card'),{TEXTS,TEXT_GROUPS,OPTIONS,elevation,clearSky,sunDay}=Card.lib;
+const $=i=>document.getElementById(i),Card=customElements.get('mai-ha-solar-card'),{TEXTS,TEXT_GROUPS,OPTIONS,FIELDS,elevation,clearSky,sunDay}=Card.lib;
 const MI={latitude:45.4642,longitude:9.19,time_zone:'Europe/Rome',location_name:'Milan'},ED={latitude:55.9533,longitude:-3.1883,time_zone:'Europe/London',location_name:'Edinburgh'};
 const SC={
  mi:{n:'Milan, December 27, heavy overcast',c:MI,t:Date.UTC(2026,11,27,13,6),k:.2324,real:1},
@@ -117,8 +127,8 @@ const SC={
  edS:{n:'Edinburgh, June 21, light cloud',c:ED,t:Date.UTC(2026,5,21,15,0),k:.68},
  edW:{n:'Edinburgh, December 27, clear day',c:ED,t:Date.UTC(2026,11,27,11,0),k:.9},
  edN:{n:'Edinburgh, December 27, evening',c:ED,t:Date.UTC(2026,11,27,19,0),k:.5}};
-const names={auto:'Same as Home Assistant',en:'English',it:'Italiano',clarity:'Measured vs. clear sky',arc:'Sun arc',none:'Hidden',bar:'Bar',segments:'Segments',ruler:'Ruler',meter:'Needle meter',sky:'Sky strip',rays:'Sun rays',text:'Text only',pill:'Number and message',scale:'Color scale'};
-let S={scene:'mi',now:SC.mi.t,cfg:{language:'en',chart:'clarity',light_style:'bar',uv_style:'pill',uv_hide_below:0,accent_color:'#ef9f27'},texts:{}};
+const names={horizon:'Horizon',scene:'Sky colors',plain:'Plain, theme colors',auto:'Same as Home Assistant',en:'English',it:'Italiano',clarity:'Measured vs. clear sky',arc:'Sun arc',none:'Hidden',bar:'Bar',segments:'Segments',ruler:'Ruler',meter:'Needle meter',sky:'Sky strip',rays:'Sun rays',text:'Text only',pill:'Number and message',scale:'Color scale'};
+let S={scene:'mi',now:SC.mi.t,cfg:{language:'en',chart:'horizon',horizon_style:'scene',horizon_fields:['dawn','noon','dusk'],moon:true,light_style:'segments',uv_style:'pill',uv_hide_below:0,accent_color:'#ef9f27'},texts:{}};
 const wob=(k,t)=>Math.max(.08,Math.min(1.02,k*(1+(1-k)*.55*Math.sin(t/21e5)*Math.sin(t/93e4+1))));
 function read(s,t){const el=elevation(t,s.c.latitude,s.c.longitude),c=clearSky(el);
  if(s.real&&t===s.t)return{rad:63,lux:7500,uv:0};
@@ -132,27 +142,31 @@ const ENT={radiation_entity:'sensor.solar',lux_entity:'sensor.lux',uv_entity:'se
 function mount(host,cfg,h,now){const e=document.createElement('mai-ha-solar-card');e.previewNow=now;e.setConfig({...ENT,...cfg});e.hass=h;host.append(e);return e}
 const sceneHist=s=>t=>{const c=clearSky(elevation(t,s.c.latitude,s.c.longitude));return Math.round(c*wob(s.k,t)*10)/10};
 
-for(const k of ['language','chart','light_style','uv_style'])$(k).innerHTML=OPTIONS[k].map(o=>`<option value="${o}">${names[o]}</option>`).join('');
+for(const k of ['language','chart','horizon_style','light_style','uv_style'])$(k).innerHTML=OPTIONS[k].map(o=>`<option value="${o}">${names[o]}</option>`).join('');
 $('scene').innerHTML=Object.entries(SC).map(([k,s])=>`<option value="${k}">${s.n}</option>`).join('');
-$('texts').innerHTML=Object.entries(TEXT_GROUPS).map(([g,ks])=>`<div><h3>${{sky:'Sky and chart',light:'Light',uv:'UV and protection'}[g]}</h3>${ks.map(k=>`<label for="t_${k}"><code>${k}</code><input id="t_${k}" data-k="${k}"></label>`).join('')}</div>`).join('');
+$('texts').innerHTML=Object.entries(TEXT_GROUPS).map(([g,ks])=>`<div><h3>${{sky:'Sky and chart',horizon:'Horizon and moon',light:'Light',uv:'UV and protection'}[g]}</h3>${ks.map(k=>`<label for="t_${k}"><code>${k}</code><input id="t_${k}" data-k="${k}"></label>`).join('')}</div>`).join('');
 
+$('fields').insertAdjacentHTML('beforeend',FIELDS.map(f=>`<label class="tick" for="f_${f}"><input type="checkbox" id="f_${f}" value="${f}"> ${TEXTS.en['field_'+f]}</label>`).join(''));
 let main;
 const q=v=>/^[\w ]+$/.test(v)&&!/^(true|false|yes|no|on|off|null|[\d. ]+)$/i.test(v)?v:JSON.stringify(v);
 function yaml(){const t=Object.entries(S.texts).filter(([,v])=>v);
- return ['type: custom:mai-ha-solar-card','radiation_entity: sensor.YOUR_SOLAR_RADIATION','lux_entity: sensor.YOUR_LUX','uv_entity: sensor.YOUR_UV_INDEX',...Object.entries(S.cfg).map(([k,v])=>`${k}: ${typeof v==='number'?v:q(v)}`),...(t.length?['texts:',...t.map(([k,v])=>`  ${k}: ${q(v)}`)]:[])].join('\n')}
+ return ['type: custom:mai-ha-solar-card','radiation_entity: sensor.YOUR_SOLAR_RADIATION','lux_entity: sensor.YOUR_LUX','uv_entity: sensor.YOUR_UV_INDEX',...Object.entries(S.cfg).map(([k,v])=>`${k}: ${Array.isArray(v)?`[${v.join(', ')}]`:typeof v==='string'?q(v):v}`),...(t.length?['texts:',...t.map(([k,v])=>`  ${k}: ${q(v)}`)]:[])].join('\n')}
 function draw(){const s=SC[S.scene],d=sunDay(S.now,s.c.latitude,s.c.longitude,s.c.time_zone),v=read(s,S.now);
  if(main)main.remove();main=mount($('main'),{...S.cfg,texts:S.texts},hass(s.c,v,sceneHist(s)),S.now);
  $('clock').value=Math.round((S.now-d.start)/6e4);
  $('clockOut').textContent=new Intl.DateTimeFormat('en-GB',{timeZone:s.c.time_zone,hour:'2-digit',minute:'2-digit'}).format(S.now);
- $('sceneNote').textContent='Sample values for this place and time. The dashed curve is calculated from the location.';
+ $('sceneNote').textContent='Sample values for this place and time. The sun and moon are calculated from the location.';
  const l=S.cfg.language==='it'?'it':'en';document.querySelectorAll('[data-k]').forEach(i=>{i.placeholder=TEXTS[l][i.dataset.k];if(document.activeElement!==i)i.value=S.texts[i.dataset.k]||''});
- for(const k in S.cfg)if(document.activeElement!==$(k)||$(k).tagName==='SELECT')$(k).value=S.cfg[k];
+ for(const f of FIELDS)$('f_'+f).checked=S.cfg.horizon_fields.includes(f);$('moon').checked=S.cfg.moon;
+ for(const k in S.cfg)if(!/moon|fields/.test(k)&&(document.activeElement!==$(k)||$(k).tagName==='SELECT'))$(k).value=S.cfg[k];
  $('scene').value=S.scene;$('yaml').textContent=yaml()}
 
 $('scene').onchange=e=>{S.scene=e.target.value;S.now=SC[S.scene].t;draw()};
 $('clock').oninput=e=>{const s=SC[S.scene];S.now=sunDay(S.now,s.c.latitude,s.c.longitude,s.c.time_zone).start+e.target.value*6e4;draw()};
-for(const k of ['language','chart','light_style','uv_style','accent_color'])$(k).oninput=e=>{S.cfg[k]=e.target.value;draw()};
+for(const k of ['language','chart','horizon_style','light_style','uv_style','accent_color'])$(k).oninput=e=>{S.cfg[k]=e.target.value;draw()};
 $('uv_hide_below').oninput=e=>{S.cfg.uv_hide_below=Math.max(0,Math.min(11,+e.target.value||0));draw()};
+$('moon').onchange=e=>{S.cfg.moon=e.target.checked;draw()};
+$('fields').onchange=()=>{S.cfg.horizon_fields=FIELDS.filter(f=>$('f_'+f).checked);draw()};
 $('texts').oninput=e=>{const k=e.target.dataset.k;if(e.target.value)S.texts[k]=e.target.value;else delete S.texts[k];draw()};
 $('reset').onclick=()=>{S.texts={};draw();$('said').textContent='Texts cleared'};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(yaml());$('said').textContent='Copied'}catch{getSelection().selectAllChildren($('yaml'));$('said').textContent='Selected, press Ctrl+C'}};
@@ -167,9 +181,19 @@ const lv=[1,4,7,9,11];
 for(const [lang,st,h] of [['en','pill','English, number and message'],['it','pill','Italiano, number and message'],['it','scale','Italiano, color scale']]){const b=document.createElement('div');b.innerHTML=`<h3>${h}</h3><div class="ha" style="display:grid;gap:8px"></div>`;$('uvs').append(b);
  lv.filter((u,i)=>st==='pill'||i%2===0).forEach(u=>mount(b.lastChild,{language:lang,chart:'none',show_header:false,light_style:'none',uv_style:st},hass(MI,{rad:0,lux:0,uv:u}),SC.mi.t))}
 
+for(const [h,k,t,kk,cfg,cl] of [
+ ['Clear summer noon','miS',Date.UTC(2026,6,10,11,40),.97,{}],
+ ['Overcast winter day','mi',SC.mi.t,.2324,{}],
+ ['Low sun, June evening','edS',Date.UTC(2026,5,21,20,20),.9,{horizon_fields:['daylight','noon','dusk']}],
+ ['Winter dusk, Italian','edW',Date.UTC(2026,11,27,16,5),.8,{language:'it',horizon_fields:['daylight','moonrise','moon_phase']}],
+ ['Night with the moon','mi',Date.UTC(2026,11,27,22,30),.5,{horizon_fields:['moonrise','moonset','moon_phase']}],
+ ['Plain look, every value','edS',Date.UTC(2026,3,14,13,30),.62,{horizon_style:'plain',horizon_fields:FIELDS}],
+]){const s={...SC[k],t,k:kk},b=document.createElement('div');b.innerHTML=`<h3>${h}</h3><div class="ha"></div>`;$('hor').append(b);
+ mount(b.lastChild,{language:'en',chart:'horizon',light_style:'none',uv_style:'none',...cfg},hass(s.c,read(s,t),sceneHist(s)),t)}
+
 [['Milan in winter, Italian','mi',{language:'it',light_style:'segments'},''],
- ['Edinburgh in June, sun arc','edS',{language:'en',chart:'arc',light_style:'sky',uv_style:'scale'},''],
- ['Milan in July, dark theme, own words','miS',{language:'it',light_style:'meter',accent_color:'#ffb703',texts:{sky_clear:'Che sole!',uv_high_msg:'Crema 50 e cappello',uv_very_high_msg:'Crema 50 e cappello'}},'dark'],
+ ['Edinburgh in June, measured vs. clear sky','edS',{language:'en',chart:'clarity',light_style:'sky',uv_style:'scale'},''],
+ ['Milan in July, own words','miS',{language:'it',light_style:'rays',accent_color:'#ffb703',texts:{sky_clear:'Che sole!',uv_high_msg:'Crema 50 e cappello',uv_very_high_msg:'Crema 50 e cappello'}},'dark'],
 ].forEach(([h,k,cfg,cl])=>{const b=document.createElement('div'),s=SC[k];b.innerHTML=`<h3>${h}</h3><div class="ha ${cl}"></div>`;$('full').append(b);mount(b.lastChild,cfg,hass(s.c,read(s,s.t),sceneHist(s)),s.t)});
 
 const hot=window.claude?.hot,start=d=>{if(d&&d.cfg)S=d;draw()};

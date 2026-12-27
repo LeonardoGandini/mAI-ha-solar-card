@@ -11,7 +11,7 @@ const context = {
 };
 vm.runInNewContext(readFileSync(new URL('../dist/mai-ha-solar-card.js', import.meta.url), 'utf8'), context);
 const Card = registry.get('mai-ha-solar-card');
-const { TEXTS, TEXT_GROUPS, elevation, clearSky, sunDay, uvBand, lightState } = Card.lib;
+const { TEXTS, TEXT_GROUPS, elevation, clearSky, sunDay, sunWindow, moon, moonPhase, uvBand, lightState } = Card.lib;
 
 const EDINBURGH = [55.9533, -3.1883, 'Europe/London'];
 const MILAN = [45.4642, 9.19, 'Europe/Rome'];
@@ -41,6 +41,25 @@ test('days with a clock change are 23 and 25 hours long', () => {
 
 test('polar night and polar day have no sunrise', () => {
   for (const month of [5, 11]) assert.equal(sunDay(Date.UTC(2026, month, 21, 12), 78.2, 15.6, 'Arctic/Longyearbyen').rise, null);
+});
+
+test('moon phase at known events', () => {
+  // Total solar eclipse (new moon) and partial lunar eclipse (full moon) of August 2026
+  const eclipse = moon(Date.UTC(2026, 7, 12, 17, 37), ...MILAN), full = moon(Date.UTC(2026, 7, 28, 4, 18), ...MILAN);
+  assert.ok(eclipse.lit < 0.01 && moonPhase(eclipse.age) === 'moon_new');
+  assert.ok(full.lit > 0.99 && moonPhase(full.age) === 'moon_full');
+  assert.equal(moonPhase(moon(Date.UTC(2026, 11, 27, 13), ...MILAN).age), 'moon_waning_gibbous');
+});
+
+test('horizon window is 24 hours around solar noon', () => {
+  const [lat, lon, tz] = MILAN, now = Date.UTC(2026, 11, 27, 13, 6), w = sunWindow(now, lat, lon);
+  assert.equal(w.end - w.start, 864e5);
+  assert.ok(w.start < now && now < w.end);
+  near(w.noon, tz, '12:24');
+  near(w.dawn, tz, '07:28');
+  near(w.dusk, tz, '17:20');
+  // Moon times checked with the ephem library, which agrees within 3 minutes
+  assert.ok(w.moonrise && w.moonset);
 });
 
 test('clear-sky radiation', () => {
