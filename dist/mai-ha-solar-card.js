@@ -7,7 +7,7 @@
  * Testing project, built with AI. See the README.
  */
 {
-  const VERSION = "0.4.0";
+  const VERSION = "0.4.1";
   const TAG = "mai-ha-solar-card";
 
   /* ------------------------------------------------------------------ */
@@ -355,6 +355,13 @@
     return s > 0 ? 1098 * s * Math.exp(-0.059 / s) : 0;
   }
 
+  /* Does this language write 10 PM or 22? Asked once per language. */
+  const TWELVE = new Map();
+  const twelve = (lang) => {
+    if (!TWELVE.has(lang)) TWELVE.set(lang, new Date(2023, 0, 1, 22).toLocaleString(lang).includes("10"));
+    return TWELVE.get(lang);
+  };
+
   function tzOffset(ms, tz) {
     const p = {};
     new Intl.DateTimeFormat("en-US", {
@@ -700,6 +707,19 @@
       return l.startsWith("it") ? "it" : "en";
     }
 
+    /* English (GB) keeps its own way of writing, unless the card speaks another language */
+    _locale() {
+      const l = (this._hass.locale || {}).language || this._hass.language || "";
+      return l.startsWith(this._lang()) ? l : this._lang();
+    }
+
+    /* 12 or 24 hours, chosen like Home Assistant does. On automatic, a card in Italian keeps 24. */
+    _ampm() {
+      const h = this._hass.locale || {}, f = h.time_format;
+      if (f === "12" || f === "24") return f === "12";
+      return twelve(f === "system" ? undefined : h.language || this._hass.language || "en") && twelve(this._locale());
+    }
+
     _number(v, digits = 0) {
       const f = (this._hass.locale || {}).number_format;
       const loc = { comma_decimal: "en-US", decimal_comma: "de", space_comma: "fr", quote_decimal: "de-CH" }[f] || this._lang();
@@ -708,11 +728,8 @@
 
     _time(ms, tz) {
       if (ms === null || ms === undefined) return "-";
-      const f = (this._hass.locale || {}).time_format;
-      const o = { hour: "2-digit", minute: "2-digit", timeZone: tz };
-      if (f === "12") o.hour12 = true;
-      if (f === "24" || this._lang() === "it") o.hourCycle = "h23";
-      return new Intl.DateTimeFormat(this._lang(), o).format(ms);
+      const ap = this._ampm();
+      return new Intl.DateTimeFormat(this._locale(), { hour: ap ? "numeric" : "2-digit", minute: "2-digit", hourCycle: ap ? "h12" : "h23", timeZone: tz }).format(ms);
     }
 
     /* ---- Drawing ---- */

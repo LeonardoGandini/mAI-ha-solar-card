@@ -89,7 +89,7 @@ texts:
 | `uv_alert_color` | `level`, `red`, or any CSS color                                    | `level`        | `level` follows the UV level: yellow, orange, red, violet |
 | `uv_alert_pulse` | boolean                                                             | `false`        | Slow pulse on the warning icon. Stays still with reduced motion |
 | `uv_alert_hide_row` | boolean                                                          | `true`         | Hide the UV row at the bottom while the bar is on      |
-| `language`      | `auto`, `en`, `it`                                                   | `auto`         | `auto` follows Home Assistant                          |
+| `language`      | `auto`, `en`, `it`                                                   | `auto`         | `auto` follows Home Assistant. 12 or 24 hours come from your Home Assistant profile |
 | `accent_color`  | any CSS color, or `[r, g, b]`                                        | `#ef9f27`      | Main color                                             |
 | `show_header`   | boolean                                                              | `true`         | Title and time                                         |
 | `history`       | boolean                                                              | `true`         | Fill the chart with today's values from the recorder   |

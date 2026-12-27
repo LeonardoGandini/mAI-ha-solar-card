@@ -85,6 +85,21 @@ test('English and Italian have the same texts and values', () => {
   for (const k of Object.values(TEXT_GROUPS).flat()) assert.ok(TEXTS.en[k], k);
 });
 
+test('hours are written like in the rest of Home Assistant', () => {
+  const time = (language, time_format, card = 'auto') => Object.assign(Object.create(Card.prototype), {
+    _hass: { language, locale: { language, time_format } }, _config: { language: card },
+  })._time(Date.UTC(2026, 11, 27, 15, 46), MILAN[2]).replace(/\s/g, ' ');
+  assert.equal(time('en-GB', 'language'), '16:46');
+  assert.equal(time('it', 'language'), '16:46');
+  assert.equal(time('en', 'language'), '4:46 PM');
+  assert.equal(time('en', '24'), '16:46');
+  assert.match(time('en-GB', '12'), /^4:46 pm$/i);
+  assert.match(time('it', '12'), /^4:46 pm$/i);
+  // The card in another language keeps the 24 hours of Home Assistant, and Italian always has them
+  assert.equal(time('it', 'language', 'en'), '16:46');
+  assert.equal(time('en', 'language', 'it'), '16:46');
+});
+
 test('light zones each take a fifth of the scale', () => {
   const at = (l) => Math.round(zonePos(l) * 1000) / 1000;
   assert.deepEqual([0, 1, 10, 500, 10000, 50000, 100000, 130000].map(at), [0, 0, 0.2, 0.4, 0.6, 0.8, 1, 1]);
