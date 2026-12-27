@@ -7,7 +7,7 @@
  * Testing project, built with AI. See the README.
  */
 {
-  const VERSION = "0.3.0";
+  const VERSION = "0.4.0";
   const TAG = "mai-ha-solar-card";
 
   /* ------------------------------------------------------------------ */
@@ -73,6 +73,12 @@
       uv_high_msg: "Protection needed: find shade around midday",
       uv_very_high_msg: "Extra protection: avoid the midday sun",
       uv_extreme_msg: "Extra protection: stay out of the sun",
+      uv_alert_title: "UV {uv}, {uv_level}",
+      uv_low_alert: "No protection needed",
+      uv_moderate_alert: "Hat and SPF 30",
+      uv_high_alert: "Find shade at midday",
+      uv_very_high_alert: "Avoid the midday sun",
+      uv_extreme_alert: "Stay out of the sun",
       no_sensor: "Choose at least one sensor in the card settings",
     },
     it: {
@@ -134,6 +140,12 @@
       uv_high_msg: "Protezione necessaria: ombra nelle ore centrali",
       uv_very_high_msg: "Protezione extra: evita il sole nelle ore centrali",
       uv_extreme_msg: "Protezione extra: evita di esporti al sole",
+      uv_alert_title: "UV {uv}, {uv_level}",
+      uv_low_alert: "Nessuna protezione",
+      uv_moderate_alert: "Cappello e SPF 30",
+      uv_high_alert: "Ombra nelle ore centrali",
+      uv_very_high_alert: "Evita le ore centrali",
+      uv_extreme_alert: "Non esporti al sole",
       no_sensor: "Scegli almeno un sensore nelle impostazioni della card",
     },
   };
@@ -149,6 +161,7 @@
       "light_direct", "mark_dusk", "mark_office", "mark_overcast", "mark_sun"],
     uv: ["uv_label", "uv_low", "uv_moderate", "uv_high", "uv_very_high", "uv_extreme",
       "uv_low_msg", "uv_moderate_msg", "uv_high_msg", "uv_very_high_msg", "uv_extreme_msg"],
+    alert: ["uv_alert_title", "uv_low_alert", "uv_moderate_alert", "uv_high_alert", "uv_very_high_alert", "uv_extreme_alert"],
   };
 
   /* Labels used in the visual editor */
@@ -163,6 +176,9 @@
       auto: "Same as Home Assistant", clarity: "Measured vs. clear sky", arc: "Sun arc", none: "Hidden",
       segment_colors: "Segment colors", zones: "One color per zone", accent: "Shades of the accent color",
       bar: "Bar", segments: "Segments", sky: "Sky strip", rays: "Sun rays",
+      uv_alert: "Show a warning bar on top", uv_alert_from: "Show it from UV index", uv_alert_color: "Bar color",
+      uv_alert_pulse: "Pulse the warning icon", uv_alert_hide_row: "Hide the UV row while the bar is on",
+      level: "Follow the UV level", red: "Always red", _al: "UV alert", _alert: "UV alert texts",
       text: "Text only", pill: "Number and message", scale: "Color scale",
       horizon: "Horizon", horizon_style: "Horizon look", horizon_fields: "Values under the horizon", moon: "Show the moon",
       scene: "Sky colors", plain: "Plain, theme colors", _hor: "Horizon", _horizon: "Horizon and moon texts",
@@ -177,6 +193,9 @@
       auto: "Come Home Assistant", clarity: "Misurato e cielo sereno", arc: "Arco del sole", none: "Nascosto",
       segment_colors: "Colori segmenti", zones: "Un colore per zona", accent: "Sfumature del colore principale",
       bar: "Barra", segments: "Segmenti", sky: "Striscia cielo", rays: "Raggi di sole",
+      uv_alert: "Mostra una barra di avviso in alto", uv_alert_from: "Mostra da indice UV", uv_alert_color: "Colore della barra",
+      uv_alert_pulse: "Icona di avviso pulsante", uv_alert_hide_row: "Nascondi la riga UV quando c'è la barra",
+      level: "Segui il livello UV", red: "Sempre rosso", _al: "Avviso UV", _alert: "Testi avviso UV",
       text: "Solo testo", pill: "Numero e messaggio", scale: "Scala a colori",
       horizon: "Orizzonte", horizon_style: "Aspetto orizzonte", horizon_fields: "Valori sotto l'orizzonte", moon: "Mostra la luna",
       scene: "Colori del cielo", plain: "Semplice, colori del tema", _hor: "Orizzonte", _horizon: "Testi orizzonte e luna",
@@ -196,7 +215,9 @@
 
   const DEFAULTS = {
     language: "auto", chart: "horizon", horizon_style: "scene", horizon_fields: ["dawn", "noon", "dusk"], moon: true, light_style: "bar", segment_colors: "zones", uv_style: "pill",
-    uv_hide_below: 0, show_header: true, history: true, accent_color: "#ef9f27",
+    uv_hide_below: 0,
+    uv_alert: true, uv_alert_from: 6, uv_alert_color: "level", uv_alert_pulse: false, uv_alert_hide_row: true,
+    show_header: true, history: true, accent_color: "#ef9f27",
   };
 
   /* UV bands follow the WHO index, which uses whole numbers */
@@ -208,6 +229,29 @@
     { key: "uv_extreme", from: 11, bg: "#7e4fc0", ink: "#ffffff" },
   ];
   const uvBand = (u) => UV_BANDS.filter((b) => Math.round(u) >= b.from).pop() || UV_BANDS[0];
+
+  /* White or near-black, whichever reads better on a hex color */
+  function inkOn(hex) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return 1.05 / (l + 0.05) >= (l + 0.05) / 0.06 ? "#ffffff" : "#1c1a14";
+  }
+  /* Any CSS color as hex, so the text on it can be chosen. Unknown colors become red. */
+  function toHexColor(c) {
+    if (/^#[0-9a-f]{6}$/i.test(c)) return c;
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.fillStyle = "#cf3a3a";
+    ctx.fillStyle = Array.isArray(c) ? `rgb(${c.join(",")})` : c;
+    return /^#/.test(ctx.fillStyle) ? ctx.fillStyle : "#cf3a3a";
+  }
+  /* The warning bar for this UV index, or null when it should not show */
+  function uvAlert(c, uv) {
+    if (!c.uv_alert || uv === null || Math.round(uv) < (+c.uv_alert_from || 0)) return null;
+    const band = uvBand(uv);
+    if (!c.uv_alert_color || c.uv_alert_color === "level") return { key: band.key, bg: band.bg, ink: band.ink };
+    const bg = c.uv_alert_color === "red" ? "#cf3a3a" : toHexColor(c.uv_alert_color);
+    return { key: band.key, bg, ink: inkOn(bg) };
+  }
 
   const LIGHT_STATES = [
     { key: "light_dark", from: 0 }, { key: "light_twilight", from: 10 }, { key: "light_dull", from: 500 },
@@ -491,6 +535,12 @@
     .rays{display:flex;align-items:center;gap:16px}.rays svg{margin:0;flex:none}
     .rays .big{font-size:22px;margin:0}
     .pill{display:inline-block;min-width:26px;text-align:center;border-radius:6px;padding:1px 7px;font-weight:500;margin-right:8px}
+    .alert{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 12px;margin:-16px -16px 16px;padding:8px 16px;font-size:14px;line-height:1.4}
+    .alert b{display:flex;align-items:center;gap:8px;font-weight:500}.alert span{font-size:13px}
+    .alert svg{margin:0;flex:none}.alert path{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+    .alert .pulse{animation:pulse 2.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.25}}
+    @media (prefers-reduced-motion:reduce){.alert .pulse{animation:none}}
+    .alert+.scene{margin-top:-16px}.alert+section{border-top:0;margin-top:0;padding-top:0}
     .uv{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
     .uv .msg{text-align:right;color:var(--primary-text-color)}
     .scale{display:flex;gap:3px;margin:10px 0 6px}.scale i{flex:1;height:10px;border-radius:3px;opacity:.22}.scale i.lit{opacity:1}
@@ -705,7 +755,8 @@
       }
 
       const tap = (id) => (id ? ` data-e="${esc(id)}" role="button" tabindex="0"` : "");
-      let html = "", start = day.start;
+      const alert = c.uv_entity ? uvAlert(c, uv) : null;
+      let html = alert ? this._alert(alert, uv, tr, tap(c.uv_entity)) : "", start = day.start;
       if (c.chart === "horizon") {
         const win = this._window(now, p);
         start = win.start;
@@ -719,7 +770,7 @@
         html += "</div>";
       }
       if (c.lux_entity && c.light_style !== "none") html += this._light(W, lux, tr, tap(c.lux_entity));
-      if (c.uv_entity && c.uv_style !== "none" && !(uv !== null && Math.round(uv) < (+c.uv_hide_below || 0))) {
+      if (c.uv_entity && c.uv_style !== "none" && !(alert && c.uv_alert_hide_row) && !(uv !== null && Math.round(uv) < (+c.uv_hide_below || 0))) {
         html += this._uv(uv, vars, tr, tap(c.uv_entity));
       }
 
@@ -909,6 +960,17 @@
       return `<section${tap}>${head}${LIGHT[style] ? LIGHT[style](W, l, tr, value, `${this._id}l`, this._config.segment_colors) : ""}</section>`;
     }
 
+    _alert(alert, uv, tr, tap) {
+      const own = this._config.texts, level = own[alert.key] || tr(alert.key).toLowerCase();
+      /* A rewritten UV message is used here too, unless the bar has its own text */
+      const msg = tr(own[`${alert.key}_alert`] || !own[`${alert.key}_msg`] ? `${alert.key}_alert` : `${alert.key}_msg`);
+      /* The delay keeps the pulse in step when the card redraws */
+      const pulse = this._config.uv_alert_pulse ? ` class="pulse" style="animation-delay:-${Date.now() % 2400}ms"` : "";
+      return `<div class="alert"${tap} style="background:${alert.bg};color:${alert.ink}"><b>`
+        + `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"${pulse}><path d="M10 2.5l8 14.5H2zM10 8v4M10 14.4v.1"/></svg>`
+        + `${esc(tr("uv_alert_title", { uv: Math.round(uv), uv_level: level }))}</b><span>${esc(msg)}</span></div>`;
+    }
+
     _uv(uv, vars, tr, tap) {
       const band = uvBand(uv || 0), n = uv === null ? "-" : Math.round(uv);
       const pill = `<span class="pill" style="background:${band.bg};color:${band.ink}">${n}</span>`;
@@ -950,13 +1012,22 @@
         { name: "horizon_fields", selector: { select: { multiple: true, mode: "dropdown", options: FIELDS.map((value) => ({ value, label: T[`field_${value}`] })) } } },
         { name: "moon", selector: { boolean: {} } },
       ] },
+      { type: "expandable", title: L._al, icon: "mdi:alert-outline", schema: [
+        { name: "uv_alert", selector: { boolean: {} } },
+        { type: "grid", name: "", schema: [
+          { name: "uv_alert_from", selector: { number: { min: 0, max: 11, step: 1, mode: "box" } } },
+          { name: "uv_alert_color", selector: { select: { mode: "dropdown", custom_value: true, options: ["level", "red"].map((value) => ({ value, label: L[value] })) } } },
+        ] },
+        { name: "uv_alert_pulse", selector: { boolean: {} } },
+        { name: "uv_alert_hide_row", selector: { boolean: {} } },
+      ] },
       { type: "grid", name: "", schema: [choice("chart"), choice("light_style"), choice("segment_colors"), choice("uv_style"), choice("language")] },
       { type: "grid", name: "", schema: [
         { name: "uv_hide_below", selector: { number: { min: 0, max: 11, step: 1, mode: "box" } } },
         { name: "accent_color", selector: { color_rgb: {} } },
         { name: "show_header", selector: { boolean: {} } },
       ] },
-      texts("sky", "mdi:weather-partly-cloudy"), texts("horizon", "mdi:moon-waning-crescent"), texts("light", "mdi:brightness-6"), texts("uv", "mdi:sunglasses"),
+      texts("sky", "mdi:weather-partly-cloudy"), texts("horizon", "mdi:moon-waning-crescent"), texts("light", "mdi:brightness-6"), texts("uv", "mdi:sunglasses"), texts("alert", "mdi:alert-outline"),
       { type: "expandable", title: L._loc, icon: "mdi:map-marker-outline", schema: [
         { type: "grid", name: "", schema: [
           { name: "latitude", selector: { number: { min: -90, max: 90, step: "any", mode: "box" } } },
@@ -1003,7 +1074,7 @@
     }
   }
 
-  MaiHaSolarCard.lib = { VERSION, TEXTS, TEXT_GROUPS, OPTIONS, FIELDS, DEFAULTS, elevation, sun, moon, moonPhase, sunWindow, clearSky, sunDay, uvBand, lightState, zonePos };
+  MaiHaSolarCard.lib = { VERSION, TEXTS, TEXT_GROUPS, OPTIONS, FIELDS, DEFAULTS, elevation, sun, moon, moonPhase, sunWindow, clearSky, sunDay, uvBand, lightState, zonePos, uvAlert, inkOn };
 
   if (!customElements.get(TAG)) {
     customElements.define(TAG, MaiHaSolarCard);

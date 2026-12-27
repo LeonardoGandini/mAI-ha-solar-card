@@ -11,7 +11,7 @@ const context = {
 };
 vm.runInNewContext(readFileSync(new URL('../dist/mai-ha-solar-card.js', import.meta.url), 'utf8'), context);
 const Card = registry.get('mai-ha-solar-card');
-const { TEXTS, TEXT_GROUPS, elevation, clearSky, sunDay, sunWindow, moon, moonPhase, uvBand, lightState, zonePos } = Card.lib;
+const { TEXTS, TEXT_GROUPS, elevation, clearSky, sunDay, sunWindow, moon, moonPhase, uvBand, lightState, zonePos, uvAlert, inkOn, DEFAULTS } = Card.lib;
 
 const EDINBURGH = [55.9533, -3.1883, 'Europe/London'];
 const MILAN = [45.4642, 9.19, 'Europe/Rome'];
@@ -89,4 +89,23 @@ test('light zones each take a fifth of the scale', () => {
   const at = (l) => Math.round(zonePos(l) * 1000) / 1000;
   assert.deepEqual([0, 1, 10, 500, 10000, 50000, 100000, 130000].map(at), [0, 0, 0.2, 0.4, 0.6, 0.8, 1, 1]);
   assert.ok(at(7500) > 0.55 && at(7500) < 0.6);
+});
+
+test('UV alert shows from the chosen level', () => {
+  const at = (uv, c = {}) => uvAlert({ ...DEFAULTS, ...c }, uv);
+  assert.equal(at(5), null);
+  assert.equal(at(5.4), null);
+  assert.equal(at(5.5).key, 'uv_high');
+  assert.equal(at(null), null);
+  assert.equal(at(9, { uv_alert: false }), null);
+  assert.equal(at(0, { uv_alert_from: 0 }).key, 'uv_low');
+  assert.equal(at(3, { uv_alert_from: 3, uv_alert_color: 'red' }).bg, '#cf3a3a');
+  assert.notEqual(at(6).bg, at(8).bg);
+});
+
+test('text on the alert bar stays readable', () => {
+  assert.equal(inkOn('#cf3a3a'), '#ffffff');
+  assert.equal(inkOn('#0b5c5a'), '#ffffff');
+  assert.equal(inkOn('#f4c430'), '#1c1a14');
+  assert.equal(inkOn('#ffffff'), '#1c1a14');
 });

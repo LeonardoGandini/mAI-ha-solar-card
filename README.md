@@ -12,6 +12,7 @@ A Home Assistant dashboard card with a sun and moon horizon, solar radiation, li
 - **Other charts:** measured radiation against the clear-sky curve, or a simple sun arc with the UV index in the sun.
 - **Light:** bar, segments, sky strip, sun rays, or text only.
 - **UV:** number with a protection message, or a color scale. Can hide itself when UV is low.
+- **UV alert:** a colored warning bar on top of the card, from the UV index you choose.
 - **Languages:** English and Italian.
 - **Texts:** every headline, legend and UV message can be rewritten, with live values inside.
 - Visual editor included. Tap a section to open its sensor.
@@ -65,6 +66,17 @@ horizon_fields: [dawn, noon, dusk, daylight, azimuth, elevation]
 moon: false
 ```
 
+UV alert from 3, always red, with a pulsing icon:
+
+```yaml
+type: custom:mai-ha-solar-card
+radiation_entity: sensor.solar_radiation
+uv_entity: sensor.uv_index
+uv_alert_from: 3
+uv_alert_color: red
+uv_alert_pulse: true
+```
+
 Sun arc, sky strip and UV color scale:
 
 ```yaml
@@ -105,6 +117,11 @@ texts:
 | `segment_colors` | `zones`, `accent`                                                   | `zones`        | For `segments`: one color per zone, or shades of the accent color |
 | `uv_style`      | `pill`, `scale`, `none`                                              | `pill`         | Number and message, or color scale                     |
 | `uv_hide_below` | 0 to 11                                                              | `0`            | Hide the UV row when the rounded index is lower        |
+| `uv_alert`      | boolean                                                              | `true`         | Warning bar on top of the card when UV is high         |
+| `uv_alert_from` | 0 to 11                                                              | `6`            | Show the bar from this index (rounded)                 |
+| `uv_alert_color` | `level`, `red`, or any CSS color                                    | `level`        | `level` follows the UV level: yellow, orange, red, violet |
+| `uv_alert_pulse` | boolean                                                             | `false`        | Slow pulse on the warning icon. Stays still with reduced motion |
+| `uv_alert_hide_row` | boolean                                                          | `true`         | Hide the UV row at the bottom while the bar is on      |
 | `language`      | `auto`, `en`, `it`                                                   | `auto`         | `auto` follows Home Assistant                          |
 | `accent_color`  | any CSS color, or `[r, g, b]`                                        | `#ef9f27`      | Main color                                             |
 | `show_header`   | boolean                                                              | `true`         | Title and time                                         |
@@ -129,6 +146,7 @@ Leave a text out to keep the default in the chosen language.
 | Light     | `light_label`, `light_value`, `light_dark`, `light_twilight`, `light_dull`, `light_bright`, `light_direct` |
 | Landmarks | `mark_dusk`, `mark_office`, `mark_overcast`, `mark_sun` |
 | UV levels | `uv_label`, `uv_low`, `uv_moderate`, `uv_high`, `uv_very_high`, `uv_extreme` |
+| UV alert  | `uv_alert_title`, `uv_low_alert`, `uv_moderate_alert`, `uv_high_alert`, `uv_very_high_alert`, `uv_extreme_alert`. If you rewrite a UV message below but not its alert text, the bar uses your message |
 | UV messages | `uv_low_msg`, `uv_moderate_msg`, `uv_high_msg`, `uv_very_high_msg`, `uv_extreme_msg` |
 
 Values you can use inside a text: `{radiation}`, `{possible}`, `{clarity}`, `{lux}`, `{light_state}`, `{uv}`, `{uv_level}`, `{elevation}`, `{sunrise}`, `{sunset}`, `{time}`, `{name}`.
@@ -153,7 +171,7 @@ No dependencies and no build step. `dist/mai-ha-solar-card.js` is the source.
 ### Releasing
 
 1. Bump `VERSION` in `dist/mai-ha-solar-card.js` and commit.
-2. `git tag v0.3.0 && git push origin main v0.3.0`, or on GitHub: **Releases > Draft a new release**.
+2. `git tag v0.4.0 && git push origin main v0.4.0`, or on GitHub: **Releases > Draft a new release**.
 
 The release workflow tests the card and attaches it. HACS shows the release as the new version.
 

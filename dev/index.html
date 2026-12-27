@@ -56,6 +56,11 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 18px}lege
       <label for="horizon_style">Horizon look<select id="horizon_style"></select></label>
       <label for="uv_hide_below">Hide UV below<input id="uv_hide_below" type="number" min="0" max="11" step="1"></label>
       <label for="accent_color">Accent color<input id="accent_color" type="color" style="padding:4px"></label>
+      <label for="uv_alert_from">UV alert from<input id="uv_alert_from" type="number" min="0" max="11" step="1"></label>
+      <label for="uv_alert_color">UV alert color<select id="uv_alert_color"><option value="level">Follow the UV level</option><option value="red">Always red</option></select></label>
+      <label class="tick" for="uv_alert"><input id="uv_alert" type="checkbox"> UV alert bar</label>
+      <label class="tick" for="uv_alert_pulse"><input id="uv_alert_pulse" type="checkbox"> Pulse the alert icon</label>
+      <label class="tick" for="uv_alert_hide_row"><input id="uv_alert_hide_row" type="checkbox"> Hide UV row during alert</label>
       <label class="tick" for="moon"><input id="moon" type="checkbox"> Show the moon</label>
       <fieldset class="wide" id="fields"><legend>Values under the horizon</legend></fieldset>
     </div>
@@ -71,6 +76,15 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 18px}lege
   <h2>One horizon, any moment</h2>
   <p>The line is the sun's real path over 24 hours. The yellow area is the share of possible sun that was measured: it touches the line under a clear sky and stays low under cloud. Sample values.</p>
   <div class="gal" id="hor"></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="in">
+  <h2>UV alert bar</h2>
+  <p>It appears on top once the UV index reaches the level you choose. Move the sliders to try it. Sample values.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px 28px;max-width:720px;margin-top:14px">
+    <label for="ux">UV index <span id="uxOut"></span><input type="range" id="ux" min="0" max="12" step="1" value="8"></label>
+    <label for="uf">Alert from <span id="ufOut"></span><input type="range" id="uf" min="0" max="11" step="1" value="6"></label>
+  </div>
+  <div class="gal" id="alerts"></div>
 </div></section>
 <section class="band sky"><div class="in">
   <h2>Ways to show the light</h2>
@@ -129,7 +143,7 @@ const SC={
  edW:{n:'Edinburgh, December 27, clear day',c:ED,t:Date.UTC(2026,11,27,11,0),k:.9},
  edN:{n:'Edinburgh, December 27, evening',c:ED,t:Date.UTC(2026,11,27,19,0),k:.5}};
 const names={horizon:'Horizon',scene:'Sky colors',plain:'Plain, theme colors',auto:'Same as Home Assistant',en:'English',it:'Italiano',clarity:'Measured vs. clear sky',arc:'Sun arc',none:'Hidden',bar:'Bar',segments:'Segments',zones:'One color per zone',accent:'Shades of the accent',sky:'Sky strip',rays:'Sun rays',text:'Text only',pill:'Number and message',scale:'Color scale'};
-let S={scene:'mi',now:SC.mi.t,cfg:{language:'en',chart:'horizon',horizon_style:'scene',horizon_fields:['dawn','noon','dusk'],moon:true,light_style:'segments',segment_colors:'zones',uv_style:'pill',uv_hide_below:0,accent_color:'#ef9f27'},texts:{}};
+let S={scene:'mi',now:SC.mi.t,cfg:{language:'en',chart:'horizon',horizon_style:'scene',horizon_fields:['dawn','noon','dusk'],moon:true,light_style:'segments',segment_colors:'zones',uv_style:'pill',uv_hide_below:0,uv_alert:true,uv_alert_from:6,uv_alert_color:'level',uv_alert_pulse:false,uv_alert_hide_row:true,accent_color:'#ef9f27'},texts:{}};
 const wob=(k,t)=>Math.max(.08,Math.min(1.02,k*(1+(1-k)*.55*Math.sin(t/21e5)*Math.sin(t/93e4+1))));
 function read(s,t){const el=elevation(t,s.c.latitude,s.c.longitude),c=clearSky(el);
  if(s.real&&t===s.t)return{rad:63,lux:7500,uv:0};
@@ -145,9 +159,10 @@ const sceneHist=s=>t=>{const c=clearSky(elevation(t,s.c.latitude,s.c.longitude))
 
 for(const k of ['language','chart','horizon_style','light_style','segment_colors','uv_style'])$(k).innerHTML=OPTIONS[k].map(o=>`<option value="${o}">${names[o]}</option>`).join('');
 $('scene').innerHTML=Object.entries(SC).map(([k,s])=>`<option value="${k}">${s.n}</option>`).join('');
-$('texts').innerHTML=Object.entries(TEXT_GROUPS).map(([g,ks])=>`<div><h3>${{sky:'Sky and chart',horizon:'Horizon and moon',light:'Light',uv:'UV and protection'}[g]}</h3>${ks.map(k=>`<label for="t_${k}"><code>${k}</code><input id="t_${k}" data-k="${k}"></label>`).join('')}</div>`).join('');
+$('texts').innerHTML=Object.entries(TEXT_GROUPS).map(([g,ks])=>`<div><h3>${{sky:'Sky and chart',horizon:'Horizon and moon',light:'Light',uv:'UV and protection',alert:'UV alert bar'}[g]}</h3>${ks.map(k=>`<label for="t_${k}"><code>${k}</code><input id="t_${k}" data-k="${k}"></label>`).join('')}</div>`).join('');
 
 $('fields').insertAdjacentHTML('beforeend',FIELDS.map(f=>`<label class="tick" for="f_${f}"><input type="checkbox" id="f_${f}" value="${f}"> ${TEXTS.en['field_'+f]}</label>`).join(''));
+const TICKS=['moon','uv_alert','uv_alert_pulse','uv_alert_hide_row'];
 let main;
 const q=v=>/^[\w ]+$/.test(v)&&!/^(true|false|yes|no|on|off|null|[\d. ]+)$/i.test(v)?v:JSON.stringify(v);
 function yaml(){const t=Object.entries(S.texts).filter(([,v])=>v);
@@ -158,15 +173,15 @@ function draw(){const s=SC[S.scene],d=sunDay(S.now,s.c.latitude,s.c.longitude,s.
  $('clockOut').textContent=new Intl.DateTimeFormat('en-GB',{timeZone:s.c.time_zone,hour:'2-digit',minute:'2-digit'}).format(S.now);
  $('sceneNote').textContent='Sample values for this place and time. The sun and moon are calculated from the location.';
  const l=S.cfg.language==='it'?'it':'en';document.querySelectorAll('[data-k]').forEach(i=>{i.placeholder=TEXTS[l][i.dataset.k];if(document.activeElement!==i)i.value=S.texts[i.dataset.k]||''});
- for(const f of FIELDS)$('f_'+f).checked=S.cfg.horizon_fields.includes(f);$('moon').checked=S.cfg.moon;
- for(const k in S.cfg)if(!/moon|fields/.test(k)&&(document.activeElement!==$(k)||$(k).tagName==='SELECT'))$(k).value=S.cfg[k];
+ for(const f of FIELDS)$('f_'+f).checked=S.cfg.horizon_fields.includes(f);for(const k of TICKS)$(k).checked=S.cfg[k];
+ for(const k in S.cfg)if(!TICKS.includes(k)&&k!=='horizon_fields'&&(document.activeElement!==$(k)||$(k).tagName==='SELECT'))$(k).value=S.cfg[k];
  $('scene').value=S.scene;$('yaml').textContent=yaml()}
 
 $('scene').onchange=e=>{S.scene=e.target.value;S.now=SC[S.scene].t;draw()};
 $('clock').oninput=e=>{const s=SC[S.scene];S.now=sunDay(S.now,s.c.latitude,s.c.longitude,s.c.time_zone).start+e.target.value*6e4;draw()};
-for(const k of ['language','chart','horizon_style','light_style','segment_colors','uv_style','accent_color'])$(k).oninput=e=>{S.cfg[k]=e.target.value;draw()};
-$('uv_hide_below').oninput=e=>{S.cfg.uv_hide_below=Math.max(0,Math.min(11,+e.target.value||0));draw()};
-$('moon').onchange=e=>{S.cfg.moon=e.target.checked;draw()};
+for(const k of ['language','chart','horizon_style','light_style','segment_colors','uv_style','uv_alert_color','accent_color'])$(k).oninput=e=>{S.cfg[k]=e.target.value;draw()};
+for(const k of ['uv_hide_below','uv_alert_from'])$(k).oninput=e=>{S.cfg[k]=Math.max(0,Math.min(11,+e.target.value||0));draw()};
+for(const k of TICKS)$(k).onchange=e=>{S.cfg[k]=e.target.checked;draw()};
 $('fields').onchange=()=>{S.cfg.horizon_fields=FIELDS.filter(f=>$('f_'+f).checked);draw()};
 $('texts').oninput=e=>{const k=e.target.dataset.k;if(e.target.value)S.texts[k]=e.target.value;else delete S.texts[k];draw()};
 $('reset').onclick=()=>{S.texts={};draw();$('said').textContent='Texts cleared'};
@@ -178,9 +193,15 @@ const lightCards=LS.map(([h,d,o])=>{const b=document.createElement('div');b.inne
 $('lx').oninput=()=>{const l=Math.round(Math.pow(10,+$('lx').value)),r=l>=1000?Math.round(l/100)*100:l;$('lxOut').textContent=r.toLocaleString('en-US');lightCards.forEach(c=>c.hass=hass(MI,{rad:63,lux:r,uv:0}))};
 $('lx').oninput();
 
+const AL=[['Color follows the UV level',{language:'en',light_style:'segments'},''],['Always red, pulsing icon, Italian',{language:'it',light_style:'segments',uv_alert_color:'red',uv_alert_pulse:true},'dark'],['Own color, UV row kept',{language:'en',chart:'clarity',light_style:'none',uv_style:'scale',uv_alert_color:'#0b5c5a',uv_alert_hide_row:false},'']].map(([h,o,cl])=>{
+ const b=document.createElement('div');b.innerHTML=`<h3>${h}</h3><div class="ha ${cl}"></div>`;$('alerts').append(b);const t=Date.UTC(2026,6,10,12,10);
+ return{o,e:mount(b.lastChild,o,hass(MI,read({...SC.miS},t),sceneHist(SC.miS)),t),t}});
+$('ux').oninput=$('uf').oninput=()=>{const u=+$('ux').value,f=+$('uf').value;$('uxOut').textContent=u;$('ufOut').textContent=f;AL.forEach(({o,e,t})=>{e.setConfig({...ENT,...o,uv_alert_from:f});e.hass=hass(MI,{...read(SC.miS,t),uv:u},sceneHist(SC.miS))})};
+$('ux').oninput();
+
 const lv=[1,4,7,9,11];
 for(const [lang,st,h] of [['en','pill','English, number and message'],['it','pill','Italiano, number and message'],['it','scale','Italiano, color scale']]){const b=document.createElement('div');b.innerHTML=`<h3>${h}</h3><div class="ha" style="display:grid;gap:8px"></div>`;$('uvs').append(b);
- lv.filter((u,i)=>st==='pill'||i%2===0).forEach(u=>mount(b.lastChild,{language:lang,chart:'none',show_header:false,light_style:'none',uv_style:st},hass(MI,{rad:0,lux:0,uv:u}),SC.mi.t))}
+ lv.filter((u,i)=>st==='pill'||i%2===0).forEach(u=>mount(b.lastChild,{language:lang,chart:'none',show_header:false,light_style:'none',uv_style:st,uv_alert:false},hass(MI,{rad:0,lux:0,uv:u}),SC.mi.t))}
 
 for(const [h,k,t,kk,cfg,cl] of [
  ['Clear summer noon','miS',Date.UTC(2026,6,10,11,40),.97,{}],
