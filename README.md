@@ -27,13 +27,13 @@ Choose the chart, colors, values and texts in the visual editor. **No code neede
 
 ## Install
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=LeonardoGandini&repository=mAI-ha-solar-card&category=plugin)
+[![Open in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=LeonardoGandini&repository=mAI-ha-solar-card&category=plugin)
 
-1. Click the button and download the card.
+1. Click the button and install the card. Home Assistant may ask you to connect your GitHub account first.
 2. Reload your browser.
 3. Add **mAI HA Solar Card** to a dashboard. It tries to find your sensors for you.
 
-If the button doesn't work: in HACS, open the three-dot menu, choose **Custom repositories** and add this page's address as type **Dashboard**.
+If the button doesn't work, go to **Settings > Marketplace > Add from link** and paste this page's address. Before Home Assistant 2026.11 the Marketplace was called HACS: there, open the three-dot menu, choose **Custom repositories** and add the address as type **Dashboard**.
 
 It works with any weather station that measures solar radiation, lux or UV, and even with no sensor at all, as a sun and moon card. Written for Home Assistant 2024.11 or newer.
 

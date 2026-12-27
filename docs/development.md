@@ -20,4 +20,4 @@ No dependencies and no build step. `dist/mai-ha-solar-card.js` is the source.
 1. Bump `VERSION` in `dist/mai-ha-solar-card.js` and commit.
 2. `git tag v0.4.0 && git push origin main v0.4.0`, or on GitHub: **Releases > Draft a new release**.
 
-The release workflow tests the card and attaches it. HACS shows the release as the new version.
+The release workflow tests the card and attaches it. The Marketplace (HACS before Home Assistant 2026.11) shows the release as the new version.
