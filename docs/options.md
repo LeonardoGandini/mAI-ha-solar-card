@@ -18,6 +18,7 @@ Any weather station that reports these works, for example Ecowitt. All three are
 
 ```yaml
 type: custom:mai-ha-solar-card
+name: Home
 radiation_entity: sensor.solar_radiation
 lux_entity: sensor.solar_lux
 uv_entity: sensor.uv_index
@@ -75,7 +76,7 @@ texts:
 
 | Option          | Values                                                               | Default        | Description                                            |
 | --------------- | -------------------------------------------------------------------- | -------------- | ------------------------------------------------------ |
-| `name`          | text                                                                 | location name  | Title                                                  |
+| `name`          | text                                                                 |                | Title. Without one, the whole top line disappears, time included. New cards start with your location name |
 | `chart`         | `horizon`, `clarity`, `arc`, `none`                                  | `horizon`      | Horizon, measured against clear sky, sun arc, or hidden |
 | `horizon_style` | `scene`, `plain`                                                     | `scene`        | Sky colors, or the colors of your theme                |
 | `horizon_fields` | list, see below                                                     | `[dawn, noon, dusk]` | Values under the horizon. `[]` hides them        |
@@ -92,7 +93,7 @@ texts:
 | `uv_alert_hide_row` | boolean                                                          | `true`         | Hide the UV row at the bottom while the bar is on      |
 | `language`      | `auto`, `en`, `it`                                                   | `auto`         | `auto` follows Home Assistant. 12 or 24 hours come from your Home Assistant profile |
 | `accent_color`  | any CSS color, or `[r, g, b]`                                        | `#ef9f27`      | Main color                                             |
-| `show_header`   | boolean                                                              | `true`         | Title and time                                         |
+| `show_header`   | boolean                                                              | `true`         | `false` hides the top line even if there is a title    |
 | `history`       | boolean                                                              | `true`         | Fill the chart with today's values from the recorder   |
 | `latitude`, `longitude` | number                                                       | Home Assistant | Set both to show another place                         |
 | `time_zone`     | for example `Europe/Rome`                                            | Home Assistant | Time zone for that place                               |

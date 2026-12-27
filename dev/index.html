@@ -48,6 +48,7 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 18px}lege
     <div class="ctl">
       <label class="wide" for="scene">Place and moment<select id="scene"></select></label>
       <label class="wide" for="clock">Time of day <span id="clockOut"></span><input type="range" id="clock" min="0" max="1435" step="5"></label>
+      <label class="wide" for="name">Title (empty = no title)<input id="name" type="text" placeholder="No title"></label>
       <label for="language">Language<select id="language"></select></label>
       <label for="chart">Main chart<select id="chart"></select></label>
       <label for="light_style">Light style<select id="light_style"></select></label>
@@ -144,7 +145,7 @@ const SC={
  edW:{n:'Edinburgh, December 27, clear day',c:ED,t:Date.UTC(2026,11,27,11,0),k:.9},
  edN:{n:'Edinburgh, December 27, evening',c:ED,t:Date.UTC(2026,11,27,19,0),k:.5}};
 const names={horizon:'Horizon',scene:'Sky colors',plain:'Plain, theme colors',auto:'Same as Home Assistant',en:'English',it:'Italiano',clarity:'Measured vs. clear sky',arc:'Sun arc',none:'Hidden',bar:'Bar',segments:'Segments',zones:'One color per zone',accent:'Shades of the accent',sky:'Sky strip',rays:'Sun rays',text:'Text only',pill:'Number and message',scale:'Color scale'};
-let S={scene:'mi',now:SC.mi.t,cfg:{language:'en',chart:'horizon',horizon_style:'scene',horizon_fields:['dawn','noon','dusk'],moon:true,light_style:'segments',segment_colors:'zones',uv_style:'pill',light_hide_below:0,uv_hide_below:0,uv_alert:true,uv_alert_from:6,uv_alert_color:'level',uv_alert_pulse:false,uv_alert_hide_row:true,accent_color:'#ef9f27'},texts:{}};
+let S={scene:'mi',now:SC.mi.t,cfg:{name:'Milan',language:'en',chart:'horizon',horizon_style:'scene',horizon_fields:['dawn','noon','dusk'],moon:true,light_style:'segments',segment_colors:'zones',uv_style:'pill',light_hide_below:0,uv_hide_below:0,uv_alert:true,uv_alert_from:6,uv_alert_color:'level',uv_alert_pulse:false,uv_alert_hide_row:true,accent_color:'#ef9f27'},texts:{}};
 const wob=(k,t)=>Math.max(.08,Math.min(1.02,k*(1+(1-k)*.55*Math.sin(t/21e5)*Math.sin(t/93e4+1))));
 function read(s,t){const el=elevation(t,s.c.latitude,s.c.longitude),c=clearSky(el);
  if(s.real&&t===s.t)return{rad:63,lux:7500,uv:0};
@@ -155,7 +156,7 @@ function hass(c,v,hist){const st=(id,x,u)=>({entity_id:id,state:String(x),attrib
  states:{'sensor.solar':st('sensor.solar',v.rad,'W/m²'),'sensor.lux':st('sensor.lux',v.lux,'lx'),'sensor.uv':st('sensor.uv',v.uv,'UV index')},
  callWS:async q=>{const a=+new Date(q.start_time),b=+new Date(q.end_time),o=[];if(hist)for(let t=a;t<b-3e5;t+=3e5)o.push({s:String(hist(t)),lu:t/1000});return{'sensor.solar':o}}}}
 const ENT={radiation_entity:'sensor.solar',lux_entity:'sensor.lux',uv_entity:'sensor.uv'};
-function mount(host,cfg,h,now){const e=document.createElement('mai-ha-solar-card');e.previewNow=now;e.setConfig({...ENT,...cfg});e.hass=h;host.append(e);return e}
+function mount(host,cfg,h,now){const e=document.createElement('mai-ha-solar-card');e.previewNow=now;e.setConfig({...ENT,name:h.config.location_name,...cfg});e.hass=h;host.append(e);return e}
 const sceneHist=s=>t=>{const c=clearSky(elevation(t,s.c.latitude,s.c.longitude));return Math.round(c*wob(s.k,t)*10)/10};
 
 for(const k of ['language','chart','horizon_style','light_style','segment_colors','uv_style'])$(k).innerHTML=OPTIONS[k].map(o=>`<option value="${o}">${names[o]}</option>`).join('');
@@ -167,7 +168,7 @@ const TICKS=['moon','uv_alert','uv_alert_pulse','uv_alert_hide_row'];
 let main;
 const q=v=>/^[\w ]+$/.test(v)&&!/^(true|false|yes|no|on|off|null|[\d. ]+)$/i.test(v)?v:JSON.stringify(v);
 function yaml(){const t=Object.entries(S.texts).filter(([,v])=>v);
- return ['type: custom:mai-ha-solar-card','radiation_entity: sensor.YOUR_SOLAR_RADIATION','lux_entity: sensor.YOUR_LUX','uv_entity: sensor.YOUR_UV_INDEX',...Object.entries(S.cfg).map(([k,v])=>`${k}: ${Array.isArray(v)?`[${v.join(', ')}]`:typeof v==='string'?q(v):v}`),...(t.length?['texts:',...t.map(([k,v])=>`  ${k}: ${q(v)}`)]:[])].join('\n')}
+ return ['type: custom:mai-ha-solar-card','radiation_entity: sensor.YOUR_SOLAR_RADIATION','lux_entity: sensor.YOUR_LUX','uv_entity: sensor.YOUR_UV_INDEX',...Object.entries(S.cfg).filter(([k,v])=>k!=='name'||v).map(([k,v])=>`${k}: ${Array.isArray(v)?`[${v.join(', ')}]`:typeof v==='string'?q(v):v}`),...(t.length?['texts:',...t.map(([k,v])=>`  ${k}: ${q(v)}`)]:[])].join('\n')}
 function draw(){const s=SC[S.scene],d=sunDay(S.now,s.c.latitude,s.c.longitude,s.c.time_zone),v=read(s,S.now);
  if(main)main.remove();main=mount($('main'),{...S.cfg,texts:S.texts},hass(s.c,v,sceneHist(s)),S.now);
  $('clock').value=Math.round((S.now-d.start)/6e4);
@@ -178,9 +179,9 @@ function draw(){const s=SC[S.scene],d=sunDay(S.now,s.c.latitude,s.c.longitude,s.
  for(const k in S.cfg)if(!TICKS.includes(k)&&k!=='horizon_fields'&&(document.activeElement!==$(k)||$(k).tagName==='SELECT'))$(k).value=S.cfg[k];
  $('scene').value=S.scene;$('yaml').textContent=yaml()}
 
-$('scene').onchange=e=>{S.scene=e.target.value;S.now=SC[S.scene].t;draw()};
+$('scene').onchange=e=>{if(S.cfg.name===SC[S.scene].c.location_name)S.cfg.name=SC[e.target.value].c.location_name;S.scene=e.target.value;S.now=SC[S.scene].t;draw()};
 $('clock').oninput=e=>{const s=SC[S.scene];S.now=sunDay(S.now,s.c.latitude,s.c.longitude,s.c.time_zone).start+e.target.value*6e4;draw()};
-for(const k of ['language','chart','horizon_style','light_style','segment_colors','uv_style','uv_alert_color','accent_color'])$(k).oninput=e=>{S.cfg[k]=e.target.value;draw()};
+for(const k of ['name','language','chart','horizon_style','light_style','segment_colors','uv_style','uv_alert_color','accent_color'])$(k).oninput=e=>{S.cfg[k]=e.target.value;draw()};
 for(const [k,top] of [['light_hide_below',1e5],['uv_hide_below',11],['uv_alert_from',11]])$(k).oninput=e=>{S.cfg[k]=Math.max(0,Math.min(top,+e.target.value||0));draw()};
 for(const k of TICKS)$(k).onchange=e=>{S.cfg[k]=e.target.checked;draw()};
 $('fields').onchange=()=>{S.cfg.horizon_fields=FIELDS.filter(f=>$('f_'+f).checked);draw()};
@@ -197,7 +198,7 @@ $('lx').oninput();
 const AL=[['Color follows the UV level',{language:'en',light_style:'segments'},''],['Always red, pulsing icon, Italian',{language:'it',light_style:'segments',uv_alert_color:'red',uv_alert_pulse:true},'dark'],['Own color, UV row kept',{language:'en',chart:'clarity',light_style:'none',uv_style:'scale',uv_alert_color:'#0b5c5a',uv_alert_hide_row:false},'']].map(([h,o,cl])=>{
  const b=document.createElement('div');b.innerHTML=`<h3>${h}</h3><div class="ha ${cl}"></div>`;$('alerts').append(b);const t=Date.UTC(2026,6,10,12,10);
  return{o,e:mount(b.lastChild,o,hass(MI,read({...SC.miS},t),sceneHist(SC.miS)),t),t}});
-$('ux').oninput=$('uf').oninput=()=>{const u=+$('ux').value,f=+$('uf').value;$('uxOut').textContent=u;$('ufOut').textContent=f;AL.forEach(({o,e,t})=>{e.setConfig({...ENT,...o,uv_alert_from:f});e.hass=hass(MI,{...read(SC.miS,t),uv:u},sceneHist(SC.miS))})};
+$('ux').oninput=$('uf').oninput=()=>{const u=+$('ux').value,f=+$('uf').value;$('uxOut').textContent=u;$('ufOut').textContent=f;AL.forEach(({o,e,t})=>{e.setConfig({...ENT,name:MI.location_name,...o,uv_alert_from:f});e.hass=hass(MI,{...read(SC.miS,t),uv:u},sceneHist(SC.miS))})};
 $('ux').oninput();
 
 const lv=[1,4,7,9,11];
@@ -219,7 +220,7 @@ for(const [h,k,t,kk,cfg,cl] of [
  ['Milan in July, own words','miS',{language:'it',light_style:'rays',accent_color:'#ffb703',texts:{sky_clear:'Che sole!',uv_high_msg:'Crema 50 e cappello',uv_very_high_msg:'Crema 50 e cappello'}},'dark'],
 ].forEach(([h,k,cfg,cl])=>{const b=document.createElement('div'),s=SC[k];b.innerHTML=`<h3>${h}</h3><div class="ha ${cl}"></div>`;$('full').append(b);mount(b.lastChild,cfg,hass(s.c,read(s,s.t),sceneHist(s)),s.t)});
 
-const hot=window.claude?.hot,start=d=>{if(d&&d.cfg)S=d;draw()};
+const hot=window.claude?.hot,start=d=>{if(d&&d.cfg)S={...S,...d,cfg:{...S.cfg,...d.cfg}};draw()};
 hot?.snapshot?.(()=>S);
 if(hot?.ready)hot.ready(start);else start(hot?.data);
 }

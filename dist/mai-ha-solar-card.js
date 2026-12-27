@@ -7,7 +7,7 @@
  * Testing project, built with AI. See the README.
  */
 {
-  const VERSION = "0.5.0";
+  const VERSION = "0.6.0";
   const TAG = "mai-ha-solar-card";
 
   /* ------------------------------------------------------------------ */
@@ -167,7 +167,7 @@
   /* Labels used in the visual editor */
   const EDITOR = {
     en: {
-      name: "Title (empty = location name)", radiation_entity: "Solar radiation sensor (W/m²)",
+      name: "Title (empty = no title)", radiation_entity: "Solar radiation sensor (W/m²)",
       lux_entity: "Lux sensor", uv_entity: "UV index sensor", language: "Language", chart: "Main chart",
       light_style: "Light style", uv_style: "UV style", light_hide_below: "Hide light below (lx)", uv_hide_below: "Hide UV below", accent_color: "Accent color",
       show_header: "Show title and time", latitude: "Latitude", longitude: "Longitude", time_zone: "Time zone",
@@ -184,7 +184,7 @@
       scene: "Sky colors", plain: "Plain, theme colors", _hor: "Horizon", _horizon: "Horizon and moon texts",
     },
     it: {
-      name: "Titolo (vuoto = nome della posizione)", radiation_entity: "Sensore radiazione solare (W/m²)",
+      name: "Titolo (vuoto = nessun titolo)", radiation_entity: "Sensore radiazione solare (W/m²)",
       lux_entity: "Sensore lux", uv_entity: "Sensore indice UV", language: "Lingua", chart: "Grafico principale",
       light_style: "Stile luce", uv_style: "Stile UV", light_hide_below: "Nascondi luce sotto (lx)", uv_hide_below: "Nascondi UV sotto", accent_color: "Colore principale",
       show_header: "Mostra titolo e ora", latitude: "Latitudine", longitude: "Longitudine", time_zone: "Fuso orario",
@@ -601,6 +601,7 @@
       const find = (test) => (all.find(test) || {}).entity_id || "";
       const a = (s) => s.attributes || {};
       return {
+        name: ((hass || {}).config || {}).location_name || "",
         radiation_entity: find((s) => a(s).device_class === "irradiance"),
         lux_entity: find((s) => a(s).device_class === "illuminance"),
         uv_entity: find((s) => /uv index/i.test(a(s).unit_of_measurement || "") || /uv_index|uv_radiation/.test(s.entity_id)),
@@ -642,6 +643,8 @@
         lat: own ? lat : h.latitude, lon: own ? lon : h.longitude,
         tz: c.time_zone || h.time_zone || Intl.DateTimeFormat().resolvedOptions().timeZone,
         name: c.name || h.location_name || "",
+        /* The top line, title and time, needs a title. Without one it takes no space. */
+        title: c.show_header ? String(c.name || "").trim() : "",
       };
     }
 
@@ -782,7 +785,7 @@
         html += this._horizon(win, now, p, { el, rad, ratio, lowSun, up, sky, detail }, vars, tr, tap(c.radiation_entity || (this._hass.states["sun.sun"] ? "sun.sun" : "")));
       } else if (c.show_header || c.chart !== "none") {
         html += `<div${tap(c.radiation_entity)}>`;
-        if (c.show_header) html += `<div class="row sub"><span>${esc(p.name)}</span><span>${esc(vars.time)}</span></div>`;
+        if (p.title) html += `<div class="row sub"><span>${esc(p.title)}</span><span>${esc(vars.time)}</span></div>`;
         html += `<div class="big">${esc(tr(sky))}</div><div class="sub">${esc(tr(detail))}</div>`;
         if (c.chart === "clarity") html += this._clarity(W, day, now, up && !lowSun ? rad : null, possible, tr, p.tz);
         if (c.chart === "arc") html += this._arc(W, day, now, el, uv, tr, p.tz);
@@ -872,9 +875,9 @@
 
       const fields = c.horizon_fields || [];
       let html = `<div class="scene ${scene ? "" : "plain"}"${tap}><div class="hd"><div>`;
-      if (c.show_header) html += `<div class="sub">${esc(p.name)}</div>`;
+      if (p.title) html += `<div class="sub">${esc(p.title)}</div>`;
       html += `<div class="big">${esc(tr(sky.sky))}</div><div class="sub">${esc(tr(sky.detail))}</div></div><div>`;
-      if (c.show_header) html += `<div class="sub">${esc(vars.time)}</div>`;
+      if (p.title) html += `<div class="sub">${esc(vars.time)}</div>`;
       if (sky.up && sky.rad !== null) html += `<div class="num">${esc(tr("horizon_now"))}</div><div class="sub">${esc(tr("horizon_max"))}</div>`;
       html += `</div></div>${svg(W, fields.length ? H - 14 : H - 24, `${tr(sky.sky)}, ${tr(sky.detail)}`, out)}`;
       if (fields.length) {

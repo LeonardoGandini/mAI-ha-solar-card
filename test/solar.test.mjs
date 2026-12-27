@@ -133,3 +133,13 @@ test('light and UV can hide below a limit', () => {
   assert.equal(isBelow(5, undefined), false);
   assert.equal(isBelow(null, 10), false, 'a sensor without a value stays visible');
 });
+
+test('without a title the top line is gone', () => {
+  const place = (config) => Card.prototype._place.call({ _config: { ...DEFAULTS, ...config }, _hass: { config: { location_name: 'Milan', latitude: 45, longitude: 9, time_zone: 'UTC' } } });
+  assert.equal(place({}).title, '');
+  assert.equal(place({ name: '  ' }).title, '');
+  assert.equal(place({ name: 'Garden' }).title, 'Garden');
+  assert.equal(place({ name: 'Garden', show_header: false }).title, '');
+  assert.equal(place({}).name, 'Milan', '{name} in a text still gives the location');
+  assert.equal(Card.getStubConfig({ states: {}, config: { location_name: 'Milan' } }).name, 'Milan');
+});
