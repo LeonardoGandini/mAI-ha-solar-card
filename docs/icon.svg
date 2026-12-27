@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="mAI HA Solar Card icon">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f5fa3"/><stop offset=".55" stop-color="#5a9fd6"/><stop offset="1" stop-color="#a9d6f3"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#fff0b8" stop-opacity=".95"/><stop offset=".45" stop-color="#ffe08a" stop-opacity=".4"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></radialGradient>
+    <clipPath id="tile"><rect width="512" height="512" rx="116"/></clipPath>
+    <clipPath id="past"><rect width="318" height="348"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="512" height="348" fill="url(#sky)"/>
+    <rect y="348" width="512" height="164" fill="#14365b"/>
+    <circle cx="318" cy="166" r="170" fill="url(#glow)"/>
+    <path d="M96 348C158 262 190 148 262 148S366 262 428 348Z" fill="#ffd45e" fill-opacity=".72" clip-path="url(#past)"/>
+    <path d="M-10 412C58 412 76 376 96 348C158 262 190 148 262 148S366 262 428 348C448 376 466 412 522 412" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M0 348H512" stroke="#fff" stroke-width="12"/>
+    <circle cx="318" cy="180" r="66" fill="#ffd045" stroke="#fff" stroke-width="16"/>
+  </g>
+</svg>

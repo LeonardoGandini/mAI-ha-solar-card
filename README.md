@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/LeonardoGandini/mAI-ha-solar-card/main/docs/icon.png" width="96" alt="Solar card icon">
+
 # mAI HA Solar Card
 
 > [!WARNING]
@@ -7,7 +9,7 @@
 
 **See the sun, not just the numbers.** A Home Assistant card that turns your weather station into a living sky.
 
-![Three versions of the card: overcast, very high UV with a red warning, and low evening sun](docs/preview.png)
+![Three versions of the card: overcast, very high UV with a red warning, and low evening sun](https://raw.githubusercontent.com/LeonardoGandini/mAI-ha-solar-card/main/docs/preview.png)
 
 - **It tells you what the numbers mean.** "63 W/m²" becomes "Heavy overcast, 23% of the sun you could have now".
 - **It follows your sky.** The sun moves on its real path for your location, clouds appear when your sensor sees less light, and the moon has its real phase.
@@ -15,11 +17,11 @@
 
 ## From noon to night
 
-![The card at noon, at dusk and at night](docs/moments.png)
+![The card at noon, at dusk and at night](https://raw.githubusercontent.com/LeonardoGandini/mAI-ha-solar-card/main/docs/moments.png)
 
 ## Pick your style
 
-![Six ways to show the light level](docs/light.png)
+![Six ways to show the light level](https://raw.githubusercontent.com/LeonardoGandini/mAI-ha-solar-card/main/docs/light.png)
 
 Choose the chart, colors, values and texts in the visual editor. **No code needed.** English and Italian included.
 
