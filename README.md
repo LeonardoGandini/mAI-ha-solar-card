@@ -1,0 +1,138 @@
+# mAI HA Solar Card
+
+> [!WARNING]
+> **Testing project, built with AI.** This card is an experiment, written almost entirely by AI. Expect rough edges and breaking changes between versions, and don't rely on it for anything important yet.
+>
+> Built with Claudio :)
+
+A Home Assistant dashboard card for solar radiation, light (lux) and UV index. It compares what your sensor measures with what a clear sky would give at your location right now, so "63 W/m²" becomes "Heavy overcast, 23% of the sun you could have now".
+
+- **Location:** taken from Home Assistant, with an optional override per card.
+- **Main chart:** measured radiation against the clear-sky curve, or a sun arc with the UV index in the sun.
+- **Light:** bar, segments, ruler, needle meter, sky strip, sun rays, or text only.
+- **UV:** number with a protection message, or a color scale. Can hide itself when UV is low.
+- **Languages:** English and Italian.
+- **Texts:** every headline, legend and UV message can be rewritten, with live values inside.
+- Visual editor included. Tap a section to open its sensor.
+
+![Preview](docs/preview.png)
+
+## Install
+
+### HACS (custom repository)
+
+1. HACS > three-dot menu > **Custom repositories**.
+2. Add `https://github.com/LeonardoGandini/mAI-ha-solar-card`, type **Dashboard**.
+3. Download **mAI HA Solar Card** and reload the browser.
+
+### Manual
+
+1. Copy `dist/mai-ha-solar-card.js` to `/config/www/`.
+2. Settings > Dashboards > three-dot menu > **Resources** > Add `/local/mai-ha-solar-card.js` as a **JavaScript module**.
+3. Reload the browser.
+
+Written for Home Assistant 2024.11 or newer.
+
+## Sensors
+
+Any weather station that reports these works, for example Ecowitt. All three are optional, but you need at least one. When you add the card it tries to find them for you.
+
+| Option             | Sensor                                             |
+| ------------------ | -------------------------------------------------- |
+| `radiation_entity` | Solar radiation in W/m² (BTU/(h⋅ft²) is converted) |
+| `lux_entity`       | Light in lx (klx is converted)                     |
+| `uv_entity`        | UV index                                           |
+
+## Examples
+
+```yaml
+type: custom:mai-ha-solar-card
+radiation_entity: sensor.solar_radiation
+lux_entity: sensor.solar_lux
+uv_entity: sensor.uv_index
+```
+
+Sun arc, sky strip and UV color scale:
+
+```yaml
+type: custom:mai-ha-solar-card
+radiation_entity: sensor.solar_radiation
+lux_entity: sensor.solar_lux
+uv_entity: sensor.uv_index
+chart: arc
+light_style: sky
+uv_style: scale
+```
+
+Italian, with your own words and no UV row in winter:
+
+```yaml
+type: custom:mai-ha-solar-card
+radiation_entity: sensor.solar_radiation
+lux_entity: sensor.solar_lux
+uv_entity: sensor.uv_index
+language: it
+light_style: segments
+uv_hide_below: 1
+texts:
+  sky_clear: Che sole!
+  uv_high_msg: "Crema 50 e cappello fino alle {sunset}"
+```
+
+## Options
+
+| Option          | Values                                                               | Default        | Description                                            |
+| --------------- | -------------------------------------------------------------------- | -------------- | ------------------------------------------------------ |
+| `name`          | text                                                                 | location name  | Title                                                  |
+| `chart`         | `clarity`, `arc`, `none`                                             | `clarity`      | Measured against clear sky, sun arc, or hidden         |
+| `light_style`   | `bar`, `segments`, `ruler`, `meter`, `sky`, `rays`, `text`, `none`   | `bar`          | How lux is shown, on a logarithmic scale               |
+| `uv_style`      | `pill`, `scale`, `none`                                              | `pill`         | Number and message, or color scale                     |
+| `uv_hide_below` | 0 to 11                                                              | `0`            | Hide the UV row when the rounded index is lower        |
+| `language`      | `auto`, `en`, `it`                                                   | `auto`         | `auto` follows Home Assistant                          |
+| `accent_color`  | any CSS color, or `[r, g, b]`                                        | `#ef9f27`      | Main color                                             |
+| `show_header`   | boolean                                                              | `true`         | Title and time                                         |
+| `history`       | boolean                                                              | `true`         | Fill the chart with today's values from the recorder   |
+| `latitude`, `longitude` | number                                                       | Home Assistant | Set both to show another place                         |
+| `time_zone`     | for example `Europe/Rome`                                            | Home Assistant | Time zone for that place                               |
+| `texts`         | object                                                               |                | See below                                              |
+
+### `texts`
+
+Leave a text out to keep the default in the chosen language.
+
+| Group     | Keys |
+| --------- | ---- |
+| Headline  | `sky_clear`, `sky_light_cloud`, `sky_cloudy`, `sky_overcast`, `sky_low_sun`, `sky_night`, `sky_unknown` |
+| Detail    | `detail_day`, `detail_low_sun`, `detail_night`, `detail_unknown` |
+| Chart     | `chart_max`, `chart_measured`, `chart_possible` |
+| Light     | `light_label`, `light_value`, `light_dark`, `light_twilight`, `light_dull`, `light_bright`, `light_direct` |
+| Landmarks | `mark_dusk`, `mark_office`, `mark_overcast`, `mark_sun` |
+| UV levels | `uv_label`, `uv_low`, `uv_moderate`, `uv_high`, `uv_very_high`, `uv_extreme` |
+| UV messages | `uv_low_msg`, `uv_moderate_msg`, `uv_high_msg`, `uv_very_high_msg`, `uv_extreme_msg` |
+
+Values you can use inside a text: `{radiation}`, `{possible}`, `{clarity}`, `{lux}`, `{light_state}`, `{uv}`, `{uv_level}`, `{elevation}`, `{sunrise}`, `{sunset}`, `{time}`, `{name}`.
+
+## How it works
+
+- **Clear-sky maximum:** estimated from the sun's elevation with the Haurwitz model. It is an average clear sky, so a very clean or hazy day can differ by several percent.
+- **Sky state:** measured / possible. Above 85% is clear, above 60% light cloud, above 35% cloudy, below that heavy overcast. With the sun under 5°, or under 40 W/m² possible, the card says "Low sun" because the comparison is not reliable.
+- **Reads low on a clear day?** Something is probably shading the sensor.
+- **UV levels:** the WHO bands, 0 to 2 low, 3 to 5 moderate, 6 to 7 high, 8 to 10 very high, 11 and up extreme. The messages are general guidance, not medical advice.
+
+## Development
+
+No dependencies and no build step. `dist/mai-ha-solar-card.js` is the source.
+
+- **Playground:** open `dev/index.html` in a browser. It runs the card against a fake Home Assistant, with every option, a time slider and the YAML to copy.
+- **Tests:** `node --test` (Node 22 or newer).
+
+### Releasing
+
+1. Bump `VERSION` in `dist/mai-ha-solar-card.js` and commit.
+2. `git tag v0.1.0 && git push origin main v0.1.0`, or on GitHub: **Releases > Draft a new release**.
+
+The release workflow tests the card and attaches it. HACS shows the release as the new version.
+
+## License
+
+MIT

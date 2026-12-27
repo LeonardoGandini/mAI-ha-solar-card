@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar card playground</title>
+<meta name="claude:search" content="Live preview and configurator for a custom Home Assistant dashboard card that shows solar radiation, lux and UV index. Pick a place and time, switch chart, light and UV styles, change language between English and Italian, rewrite every text and copy the YAML. Bright yellow header band with white cards. Also known as mAI HA Solar Card, Lovelace card demo.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Roboto:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15181d);--ink:light-dark(#1c1a14,#f3f1ea);--mute:light-dark(#5d5a50,#a9abb0);--sun:light-dark(#ffcb3d,#4a3500);--sky:light-dark(#d9eefb,#17303f);--line:light-dark(#d9d6cb,#343840);--field:light-dark(#fff,#1f2329)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.in{max-width:1180px;margin:auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;font-weight:600;letter-spacing:-.02em;margin:0 0 8px}
+h2{font-size:clamp(25px,3vw,34px);line-height:1.1;font-weight:600;letter-spacing:-.015em;margin:0 0 6px}
+h3{font-size:16px;font-weight:600;margin:0 0 8px}
+p{margin:0;max-width:66ch}
+.sun{background:var(--sun)}.sky{background:var(--sky)}
+label{display:block;font-size:14px}
+select,input,button{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 10px;width:100%;margin-top:3px}
+button{cursor:pointer;width:auto;font-weight:500;padding:8px 18px}
+input[type=range]{padding:0;accent-color:#c47a00;border:0;background:none}
+:focus-visible{outline:3px solid #2374c6;outline-offset:2px}
+pre{margin:0;overflow-x:auto;font:14px/1.55 ui-monospace,Menlo,Consolas,monospace;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;overflow-wrap:anywhere}
+.ha{font-family:Roboto,system-ui,sans-serif;--primary-text-color:light-dark(#212121,#e1e1e1);--secondary-text-color:light-dark(#686868,#a0a0a0);--divider-color:light-dark(#e2e2e2,#34363a);--card-background-color:light-dark(#fff,#1c1c1c)}
+.ha.dark{color-scheme:dark}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,4vw,56px);align-items:start}
+.ctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;margin-top:20px}
+.wide{grid-column:1/-1}
+.stage{max-width:460px;width:100%;margin-inline:auto}
+.note{font-size:14px;color:var(--ink);margin-top:10px}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.stage{order:-1}}
+</style>
+<section class="band sun"><div class="in top">
+  <div>
+    <h1>Solar card playground</h1>
+    <p>The real card, running on test values. Change anything and copy the YAML further down.</p>
+    <div class="ctl">
+      <label class="wide" for="scene">Place and moment<select id="scene"></select></label>
+      <label class="wide" for="clock">Time of day <span id="clockOut"></span><input type="range" id="clock" min="0" max="1435" step="5"></label>
+      <label for="language">Language<select id="language"></select></label>
+      <label for="chart">Main chart<select id="chart"></select></label>
+      <label for="light_style">Light style<select id="light_style"></select></label>
+      <label for="uv_style">UV style<select id="uv_style"></select></label>
+      <label for="uv_hide_below">Hide UV below<input id="uv_hide_below" type="number" min="0" max="11" step="1"></label>
+      <label for="accent_color">Accent color<input id="accent_color" type="color" style="padding:4px"></label>
+    </div>
+  </div>
+  <div class="stage"><div class="ha" id="main"></div><p class="note" id="sceneNote"></p></div>
+</div></section>
+
+<style>
+.gal{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:26px 22px;margin-top:22px}
+.gal p{font-size:15px;margin-bottom:10px}
+</style>
+<section class="band sky"><div class="in">
+  <h2>Six ways to show the light</h2>
+  <p>All use a logarithmic scale, because daylight runs from about 10 lux at dusk to 100,000 in full sun. Move this slider to compare them.</p>
+  <label for="lx" style="max-width:460px;margin-top:14px">Lux <span id="lxOut"></span><input type="range" id="lx" min="0" max="5" step="0.005" value="3.875"></label>
+  <div class="gal" id="lights"></div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>UV messages, both languages</h2>
+  <p>Five levels from the WHO index. Protection starts at 3. Sample values.</p>
+  <div class="gal" id="uvs"></div>
+</div></section>
+
+<section class="band sun"><div class="in">
+  <h2>Complete examples</h2>
+  <p>Sample values.</p>
+  <div class="gal" id="full"></div>
+</div></section>
+
+<style>
+.txt{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:28px clamp(20px,3vw,44px);margin-top:22px}
+.txt label{margin-bottom:10px}.txt code{color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:26px 0 10px}
+</style>
+<section class="band"><div class="in">
+  <h2>Rewrite any text</h2>
+  <p>Empty fields keep the default for the chosen language. You can use values inside a text: <code>{lux}</code> <code>{radiation}</code> <code>{possible}</code> <code>{clarity}</code> <code>{uv}</code> <code>{uv_level}</code> <code>{light_state}</code> <code>{elevation}</code> <code>{sunrise}</code> <code>{sunset}</code></p>
+  <div class="txt" id="texts"></div>
+  <div class="bar"><h3 style="margin:0">Your YAML</h3><button id="copy">Copy</button><button id="reset">Clear texts</button><span id="said" aria-live="polite"></span></div>
+  <pre id="yaml" tabindex="0"></pre>
+</div></section>
+
+<style>ol{margin:14px 0 0;padding-left:22px;max-width:70ch}li{margin-bottom:10px}</style>
+<section class="band sky"><div class="in">
+  <h2>Install</h2>
+  <ol>
+    <li>In HACS, open the three-dot menu, Custom repositories. Add <code>https://github.com/LeonardoGandini/mAI-ha-solar-card</code>, type Dashboard.</li>
+    <li>Download "mAI HA Solar Card" and reload the browser.</li>
+    <li>Add the card to a dashboard and check the three sensors it picked. The location comes from Settings, System, General.</li>
+  </ol>
+</div></section>
+
+<script>
+customElements.define('ha-card',class extends HTMLElement{constructor(){super();this.attachShadow({mode:'open'}).innerHTML='<style>:host{display:block;box-sizing:border-box;background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:12px}</style><slot></slot>'}});
+</script>
+<script src="../dist/mai-ha-solar-card.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),Card=customElements.get('mai-ha-solar-card'),{TEXTS,TEXT_GROUPS,OPTIONS,elevation,clearSky,sunDay}=Card.lib;
+const MI={latitude:45.4642,longitude:9.19,time_zone:'Europe/Rome',location_name:'Milan'},ED={latitude:55.9533,longitude:-3.1883,time_zone:'Europe/London',location_name:'Edinburgh'};
+const SC={
+ mi:{n:'Milan, December 27, heavy overcast',c:MI,t:Date.UTC(2026,11,27,13,6),k:.2324,real:1},
+ miS:{n:'Milan, July 10, clear day',c:MI,t:Date.UTC(2026,6,10,12,30),k:.94},
+ edS:{n:'Edinburgh, June 21, light cloud',c:ED,t:Date.UTC(2026,5,21,15,0),k:.68},
+ edW:{n:'Edinburgh, December 27, clear day',c:ED,t:Date.UTC(2026,11,27,11,0),k:.9},
+ edN:{n:'Edinburgh, December 27, evening',c:ED,t:Date.UTC(2026,11,27,19,0),k:.5}};
+const names={auto:'Same as Home Assistant',en:'English',it:'Italiano',clarity:'Measured vs. clear sky',arc:'Sun arc',none:'Hidden',bar:'Bar',segments:'Segments',ruler:'Ruler',meter:'Needle meter',sky:'Sky strip',rays:'Sun rays',text:'Text only',pill:'Number and message',scale:'Color scale'};
+let S={scene:'mi',now:SC.mi.t,cfg:{language:'en',chart:'clarity',light_style:'bar',uv_style:'pill',uv_hide_below:0,accent_color:'#ef9f27'},texts:{}};
+const wob=(k,t)=>Math.max(.08,Math.min(1.02,k*(1+(1-k)*.55*Math.sin(t/21e5)*Math.sin(t/93e4+1))));
+function read(s,t){const el=elevation(t,s.c.latitude,s.c.longitude),c=clearSky(el);
+ if(s.real&&t===s.t)return{rad:63,lux:7500,uv:0};
+ const rad=c*wob(s.k,t),lux=el>-.8?Math.max(400,rad*119):400*Math.pow(10,Math.max(el,-18)*.345);
+ return{rad:Math.round(rad*10)/10,lux:lux<10?Math.round(lux*10)/10:Math.round(lux),uv:Math.floor(10.5*Math.pow(Math.max(0,Math.sin(el*Math.PI/180)),2.42)*s.k+.3)}}
+function hass(c,v,hist){const st=(id,x,u)=>({entity_id:id,state:String(x),attributes:{unit_of_measurement:u}});
+ return{language:'en',locale:{number_format:'language',time_format:'24'},config:c,
+ states:{'sensor.solar':st('sensor.solar',v.rad,'W/m²'),'sensor.lux':st('sensor.lux',v.lux,'lx'),'sensor.uv':st('sensor.uv',v.uv,'UV index')},
+ callWS:async q=>{const a=+new Date(q.start_time),b=+new Date(q.end_time),o=[];if(hist)for(let t=a;t<b-3e5;t+=3e5)o.push({s:String(hist(t)),lu:t/1000});return{'sensor.solar':o}}}}
+const ENT={radiation_entity:'sensor.solar',lux_entity:'sensor.lux',uv_entity:'sensor.uv'};
+function mount(host,cfg,h,now){const e=document.createElement('mai-ha-solar-card');e.previewNow=now;e.setConfig({...ENT,...cfg});e.hass=h;host.append(e);return e}
+const sceneHist=s=>t=>{const c=clearSky(elevation(t,s.c.latitude,s.c.longitude));return Math.round(c*wob(s.k,t)*10)/10};
+
+for(const k of ['language','chart','light_style','uv_style'])$(k).innerHTML=OPTIONS[k].map(o=>`<option value="${o}">${names[o]}</option>`).join('');
+$('scene').innerHTML=Object.entries(SC).map(([k,s])=>`<option value="${k}">${s.n}</option>`).join('');
+$('texts').innerHTML=Object.entries(TEXT_GROUPS).map(([g,ks])=>`<div><h3>${{sky:'Sky and chart',light:'Light',uv:'UV and protection'}[g]}</h3>${ks.map(k=>`<label for="t_${k}"><code>${k}</code><input id="t_${k}" data-k="${k}"></label>`).join('')}</div>`).join('');
+
+let main;
+const q=v=>/^[\w ]+$/.test(v)&&!/^(true|false|yes|no|on|off|null|[\d. ]+)$/i.test(v)?v:JSON.stringify(v);
+function yaml(){const t=Object.entries(S.texts).filter(([,v])=>v);
+ return ['type: custom:mai-ha-solar-card','radiation_entity: sensor.YOUR_SOLAR_RADIATION','lux_entity: sensor.YOUR_LUX','uv_entity: sensor.YOUR_UV_INDEX',...Object.entries(S.cfg).map(([k,v])=>`${k}: ${typeof v==='number'?v:q(v)}`),...(t.length?['texts:',...t.map(([k,v])=>`  ${k}: ${q(v)}`)]:[])].join('\n')}
+function draw(){const s=SC[S.scene],d=sunDay(S.now,s.c.latitude,s.c.longitude,s.c.time_zone),v=read(s,S.now);
+ if(main)main.remove();main=mount($('main'),{...S.cfg,texts:S.texts},hass(s.c,v,sceneHist(s)),S.now);
+ $('clock').value=Math.round((S.now-d.start)/6e4);
+ $('clockOut').textContent=new Intl.DateTimeFormat('en-GB',{timeZone:s.c.time_zone,hour:'2-digit',minute:'2-digit'}).format(S.now);
+ $('sceneNote').textContent='Sample values for this place and time. The dashed curve is calculated from the location.';
+ const l=S.cfg.language==='it'?'it':'en';document.querySelectorAll('[data-k]').forEach(i=>{i.placeholder=TEXTS[l][i.dataset.k];if(document.activeElement!==i)i.value=S.texts[i.dataset.k]||''});
+ for(const k in S.cfg)if(document.activeElement!==$(k)||$(k).tagName==='SELECT')$(k).value=S.cfg[k];
+ $('scene').value=S.scene;$('yaml').textContent=yaml()}
+
+$('scene').onchange=e=>{S.scene=e.target.value;S.now=SC[S.scene].t;draw()};
+$('clock').oninput=e=>{const s=SC[S.scene];S.now=sunDay(S.now,s.c.latitude,s.c.longitude,s.c.time_zone).start+e.target.value*6e4;draw()};
+for(const k of ['language','chart','light_style','uv_style','accent_color'])$(k).oninput=e=>{S.cfg[k]=e.target.value;draw()};
+$('uv_hide_below').oninput=e=>{S.cfg.uv_hide_below=Math.max(0,Math.min(11,+e.target.value||0));draw()};
+$('texts').oninput=e=>{const k=e.target.dataset.k;if(e.target.value)S.texts[k]=e.target.value;else delete S.texts[k];draw()};
+$('reset').onclick=()=>{S.texts={};draw();$('said').textContent='Texts cleared'};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(yaml());$('said').textContent='Copied'}catch{getSelection().selectAllChildren($('yaml'));$('said').textContent='Selected, press Ctrl+C'}};
+
+const LS=[['bar','Value on a scale with landmarks.'],['segments','Five zones, read at a glance.'],['ruler','Fine ticks, like a light meter scale.'],['meter','Needle, like an analog light meter.'],['sky','Night to full sun, as colors.'],['rays','More light, more rays. The most compact.']];
+const lightCards=LS.map(([k,d])=>{const b=document.createElement('div');b.innerHTML=`<h3>${names[k]}</h3><p>${d}</p><div class="ha"></div>`;$('lights').append(b);
+ return mount(b.lastChild,{language:'en',chart:'none',show_header:false,uv_style:'none',light_style:k},hass(MI,{rad:63,lux:7500,uv:0}),SC.mi.t)});
+$('lx').oninput=()=>{const l=Math.round(Math.pow(10,+$('lx').value)),r=l>=1000?Math.round(l/100)*100:l;$('lxOut').textContent=r.toLocaleString('en-US');lightCards.forEach(c=>c.hass=hass(MI,{rad:63,lux:r,uv:0}))};
+$('lx').oninput();
+
+const lv=[1,4,7,9,11];
+for(const [lang,st,h] of [['en','pill','English, number and message'],['it','pill','Italiano, number and message'],['it','scale','Italiano, color scale']]){const b=document.createElement('div');b.innerHTML=`<h3>${h}</h3><div class="ha" style="display:grid;gap:8px"></div>`;$('uvs').append(b);
+ lv.filter((u,i)=>st==='pill'||i%2===0).forEach(u=>mount(b.lastChild,{language:lang,chart:'none',show_header:false,light_style:'none',uv_style:st},hass(MI,{rad:0,lux:0,uv:u}),SC.mi.t))}
+
+[['Milan in winter, Italian','mi',{language:'it',light_style:'segments'},''],
+ ['Edinburgh in June, sun arc','edS',{language:'en',chart:'arc',light_style:'sky',uv_style:'scale'},''],
+ ['Milan in July, dark theme, own words','miS',{language:'it',light_style:'meter',accent_color:'#ffb703',texts:{sky_clear:'Che sole!',uv_high_msg:'Crema 50 e cappello',uv_very_high_msg:'Crema 50 e cappello'}},'dark'],
+].forEach(([h,k,cfg,cl])=>{const b=document.createElement('div'),s=SC[k];b.innerHTML=`<h3>${h}</h3><div class="ha ${cl}"></div>`;$('full').append(b);mount(b.lastChild,cfg,hass(s.c,read(s,s.t),sceneHist(s)),s.t)});
+
+const hot=window.claude?.hot,start=d=>{if(d&&d.cfg)S=d;draw()};
+hot?.snapshot?.(()=>S);
+if(hot?.ready)hot.ready(start);else start(hot?.data);
+}
+</script>
+</body>
+</html>
