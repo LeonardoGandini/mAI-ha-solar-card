@@ -83,6 +83,7 @@ texts:
 | `light_style`   | `bar`, `segments`, `sky`, `rays`, `text`, `none`                     | `bar`          | How lux is shown                                       |
 | `segment_colors` | `zones`, `accent`                                                   | `zones`        | For `segments`: one color per zone, or shades of the accent color |
 | `uv_style`      | `pill`, `scale`, `none`                                              | `pill`         | Number and message, or color scale                     |
+| `light_hide_below` | lux, 0 to 100000                                                  | `0`            | Hide the light section when the sensor reads less. `0` always shows it |
 | `uv_hide_below` | 0 to 11                                                              | `0`            | Hide the UV row when the rounded index is lower        |
 | `uv_alert`      | boolean                                                              | `true`         | Warning bar on top of the card when UV is high         |
 | `uv_alert_from` | 0 to 11                                                              | `6`            | Show the bar from this index (rounded)                 |

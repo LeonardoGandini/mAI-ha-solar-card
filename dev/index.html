@@ -54,6 +54,7 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 18px}lege
       <label for="segment_colors">Segment colors<select id="segment_colors"></select></label>
       <label for="uv_style">UV style<select id="uv_style"></select></label>
       <label for="horizon_style">Horizon look<select id="horizon_style"></select></label>
+      <label for="light_hide_below">Hide light below (lx)<input id="light_hide_below" type="number" min="0" max="100000" step="1"></label>
       <label for="uv_hide_below">Hide UV below<input id="uv_hide_below" type="number" min="0" max="11" step="1"></label>
       <label for="accent_color">Accent color<input id="accent_color" type="color" style="padding:4px"></label>
       <label for="uv_alert_from">UV alert from<input id="uv_alert_from" type="number" min="0" max="11" step="1"></label>
@@ -143,7 +144,7 @@ const SC={
  edW:{n:'Edinburgh, December 27, clear day',c:ED,t:Date.UTC(2026,11,27,11,0),k:.9},
  edN:{n:'Edinburgh, December 27, evening',c:ED,t:Date.UTC(2026,11,27,19,0),k:.5}};
 const names={horizon:'Horizon',scene:'Sky colors',plain:'Plain, theme colors',auto:'Same as Home Assistant',en:'English',it:'Italiano',clarity:'Measured vs. clear sky',arc:'Sun arc',none:'Hidden',bar:'Bar',segments:'Segments',zones:'One color per zone',accent:'Shades of the accent',sky:'Sky strip',rays:'Sun rays',text:'Text only',pill:'Number and message',scale:'Color scale'};
-let S={scene:'mi',now:SC.mi.t,cfg:{language:'en',chart:'horizon',horizon_style:'scene',horizon_fields:['dawn','noon','dusk'],moon:true,light_style:'segments',segment_colors:'zones',uv_style:'pill',uv_hide_below:0,uv_alert:true,uv_alert_from:6,uv_alert_color:'level',uv_alert_pulse:false,uv_alert_hide_row:true,accent_color:'#ef9f27'},texts:{}};
+let S={scene:'mi',now:SC.mi.t,cfg:{language:'en',chart:'horizon',horizon_style:'scene',horizon_fields:['dawn','noon','dusk'],moon:true,light_style:'segments',segment_colors:'zones',uv_style:'pill',light_hide_below:0,uv_hide_below:0,uv_alert:true,uv_alert_from:6,uv_alert_color:'level',uv_alert_pulse:false,uv_alert_hide_row:true,accent_color:'#ef9f27'},texts:{}};
 const wob=(k,t)=>Math.max(.08,Math.min(1.02,k*(1+(1-k)*.55*Math.sin(t/21e5)*Math.sin(t/93e4+1))));
 function read(s,t){const el=elevation(t,s.c.latitude,s.c.longitude),c=clearSky(el);
  if(s.real&&t===s.t)return{rad:63,lux:7500,uv:0};
@@ -180,7 +181,7 @@ function draw(){const s=SC[S.scene],d=sunDay(S.now,s.c.latitude,s.c.longitude,s.
 $('scene').onchange=e=>{S.scene=e.target.value;S.now=SC[S.scene].t;draw()};
 $('clock').oninput=e=>{const s=SC[S.scene];S.now=sunDay(S.now,s.c.latitude,s.c.longitude,s.c.time_zone).start+e.target.value*6e4;draw()};
 for(const k of ['language','chart','horizon_style','light_style','segment_colors','uv_style','uv_alert_color','accent_color'])$(k).oninput=e=>{S.cfg[k]=e.target.value;draw()};
-for(const k of ['uv_hide_below','uv_alert_from'])$(k).oninput=e=>{S.cfg[k]=Math.max(0,Math.min(11,+e.target.value||0));draw()};
+for(const [k,top] of [['light_hide_below',1e5],['uv_hide_below',11],['uv_alert_from',11]])$(k).oninput=e=>{S.cfg[k]=Math.max(0,Math.min(top,+e.target.value||0));draw()};
 for(const k of TICKS)$(k).onchange=e=>{S.cfg[k]=e.target.checked;draw()};
 $('fields').onchange=()=>{S.cfg.horizon_fields=FIELDS.filter(f=>$('f_'+f).checked);draw()};
 $('texts').oninput=e=>{const k=e.target.dataset.k;if(e.target.value)S.texts[k]=e.target.value;else delete S.texts[k];draw()};

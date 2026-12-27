@@ -7,7 +7,7 @@
  * Testing project, built with AI. See the README.
  */
 {
-  const VERSION = "0.4.1";
+  const VERSION = "0.5.0";
   const TAG = "mai-ha-solar-card";
 
   /* ------------------------------------------------------------------ */
@@ -169,7 +169,7 @@
     en: {
       name: "Title (empty = location name)", radiation_entity: "Solar radiation sensor (W/m²)",
       lux_entity: "Lux sensor", uv_entity: "UV index sensor", language: "Language", chart: "Main chart",
-      light_style: "Light style", uv_style: "UV style", uv_hide_below: "Hide UV below", accent_color: "Accent color",
+      light_style: "Light style", uv_style: "UV style", light_hide_below: "Hide light below (lx)", uv_hide_below: "Hide UV below", accent_color: "Accent color",
       show_header: "Show title and time", latitude: "Latitude", longitude: "Longitude", time_zone: "Time zone",
       _sky: "Sky and chart texts", _light: "Light texts", _uv: "UV texts and messages",
       _loc: "Location (empty = Home Assistant location)", _default: "Default",
@@ -186,7 +186,7 @@
     it: {
       name: "Titolo (vuoto = nome della posizione)", radiation_entity: "Sensore radiazione solare (W/m²)",
       lux_entity: "Sensore lux", uv_entity: "Sensore indice UV", language: "Lingua", chart: "Grafico principale",
-      light_style: "Stile luce", uv_style: "Stile UV", uv_hide_below: "Nascondi UV sotto", accent_color: "Colore principale",
+      light_style: "Stile luce", uv_style: "Stile UV", light_hide_below: "Nascondi luce sotto (lx)", uv_hide_below: "Nascondi UV sotto", accent_color: "Colore principale",
       show_header: "Mostra titolo e ora", latitude: "Latitudine", longitude: "Longitudine", time_zone: "Fuso orario",
       _sky: "Testi cielo e grafico", _light: "Testi luce", _uv: "Testi e messaggi UV",
       _loc: "Posizione (vuoto = posizione di Home Assistant)", _default: "Predefinito",
@@ -215,7 +215,7 @@
 
   const DEFAULTS = {
     language: "auto", chart: "horizon", horizon_style: "scene", horizon_fields: ["dawn", "noon", "dusk"], moon: true, light_style: "bar", segment_colors: "zones", uv_style: "pill",
-    uv_hide_below: 0,
+    light_hide_below: 0, uv_hide_below: 0,
     uv_alert: true, uv_alert_from: 6, uv_alert_color: "level", uv_alert_pulse: false, uv_alert_hide_row: true,
     show_header: true, history: true, accent_color: "#ef9f27",
   };
@@ -244,6 +244,8 @@
     ctx.fillStyle = Array.isArray(c) ? `rgb(${c.join(",")})` : c;
     return /^#/.test(ctx.fillStyle) ? ctx.fillStyle : "#cf3a3a";
   }
+  /* For the "hide below" options. A sensor without a value stays visible, so a fault is not hidden. */
+  const isBelow = (value, limit) => value !== null && value < (+limit || 0);
   /* The warning bar for this UV index, or null when it should not show */
   function uvAlert(c, uv) {
     if (!c.uv_alert || uv === null || Math.round(uv) < (+c.uv_alert_from || 0)) return null;
@@ -786,12 +788,13 @@
         if (c.chart === "arc") html += this._arc(W, day, now, el, uv, tr, p.tz);
         html += "</div>";
       }
-      if (c.lux_entity && c.light_style !== "none") html += this._light(W, lux, tr, tap(c.lux_entity));
-      if (c.uv_entity && c.uv_style !== "none" && !(alert && c.uv_alert_hide_row) && !(uv !== null && Math.round(uv) < (+c.uv_hide_below || 0))) {
+      if (c.lux_entity && c.light_style !== "none" && !isBelow(lux, c.light_hide_below)) html += this._light(W, lux, tr, tap(c.lux_entity));
+      if (c.uv_entity && c.uv_style !== "none" && !(alert && c.uv_alert_hide_row) && !isBelow(uv === null ? null : Math.round(uv), c.uv_hide_below)) {
         html += this._uv(uv, vars, tr, tap(c.uv_entity));
       }
 
-      root.innerHTML = `<ha-card style="--accent:${esc(accent)}">${html}</ha-card>`;
+      /* With every part hidden, show nothing instead of an empty box */
+      root.innerHTML = html ? `<ha-card style="--accent:${esc(accent)}">${html}</ha-card>` : "";
       root.querySelectorAll("[data-e]").forEach((n) => {
         const open = () => this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: n.dataset.e } }));
         n.addEventListener("click", open);
@@ -1040,6 +1043,7 @@
       ] },
       { type: "grid", name: "", schema: [choice("chart"), choice("light_style"), choice("segment_colors"), choice("uv_style"), choice("language")] },
       { type: "grid", name: "", schema: [
+        { name: "light_hide_below", selector: { number: { min: 0, max: 100000, step: 1, mode: "box", unit_of_measurement: "lx" } } },
         { name: "uv_hide_below", selector: { number: { min: 0, max: 11, step: 1, mode: "box" } } },
         { name: "accent_color", selector: { color_rgb: {} } },
         { name: "show_header", selector: { boolean: {} } },
@@ -1091,7 +1095,7 @@
     }
   }
 
-  MaiHaSolarCard.lib = { VERSION, TEXTS, TEXT_GROUPS, OPTIONS, FIELDS, DEFAULTS, elevation, sun, moon, moonPhase, sunWindow, clearSky, sunDay, uvBand, lightState, zonePos, uvAlert, inkOn };
+  MaiHaSolarCard.lib = { VERSION, TEXTS, TEXT_GROUPS, OPTIONS, FIELDS, DEFAULTS, elevation, sun, moon, moonPhase, sunWindow, clearSky, sunDay, uvBand, lightState, zonePos, uvAlert, inkOn, isBelow };
 
   if (!customElements.get(TAG)) {
     customElements.define(TAG, MaiHaSolarCard);

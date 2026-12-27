@@ -11,7 +11,7 @@ const context = {
 };
 vm.runInNewContext(readFileSync(new URL('../dist/mai-ha-solar-card.js', import.meta.url), 'utf8'), context);
 const Card = registry.get('mai-ha-solar-card');
-const { TEXTS, TEXT_GROUPS, elevation, clearSky, sunDay, sunWindow, moon, moonPhase, uvBand, lightState, zonePos, uvAlert, inkOn, DEFAULTS } = Card.lib;
+const { TEXTS, TEXT_GROUPS, elevation, clearSky, sunDay, sunWindow, moon, moonPhase, uvBand, lightState, zonePos, uvAlert, inkOn, isBelow, DEFAULTS } = Card.lib;
 
 const EDINBURGH = [55.9533, -3.1883, 'Europe/London'];
 const MILAN = [45.4642, 9.19, 'Europe/Rome'];
@@ -123,4 +123,13 @@ test('text on the alert bar stays readable', () => {
   assert.equal(inkOn('#0b5c5a'), '#ffffff');
   assert.equal(inkOn('#f4c430'), '#1c1a14');
   assert.equal(inkOn('#ffffff'), '#1c1a14');
+});
+
+test('light and UV can hide below a limit', () => {
+  assert.equal(DEFAULTS.light_hide_below, 0);
+  assert.equal(isBelow(0, 0), false);
+  assert.equal(isBelow(9, 10), true);
+  assert.equal(isBelow(10, 10), false);
+  assert.equal(isBelow(5, undefined), false);
+  assert.equal(isBelow(null, 10), false, 'a sensor without a value stays visible');
 });
